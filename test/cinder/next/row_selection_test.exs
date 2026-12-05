@@ -131,6 +131,133 @@ defmodule Cinder.Next.RowSelectionTest do
     assert RowSelection.clear(all_except(["1"])) == shown()
   end
 
+  describe "ranges (Shift+click)" do
+    # Five records shown in this order, of 20 matching; "4" is the one that can't be
+    # selected with `jazz?/1`
+    @five %Page{
+      records:
+        for(
+          {id, genre} <- [{5, :jazz}, {3, :jazz}, {1, :jazz}, {4, :rock}, {2, :jazz}],
+          do: %{id: id, genre: genre}
+        ),
+      count: 20
+    }
+
+    defp five(selectable \\ true), do: shown(selectable, @five)
+
+    # A click on `id`'s box, as the collection does it
+    defp click(selection, id) do
+      selection |> RowSelection.toggle(id) |> RowSelection.start_range(id)
+    end
+
+    defp ids(selection), do: selection.ids |> MapSet.to_list() |> Enum.sort()
+
+    test "selects from the box clicked to the one Shift+clicked, as shown, both included" do
+      selection = five() |> click("3") |> RowSelection.select_range("4")
+      assert ids(selection) == ["1", "3", "4"]
+      assert selection.anchor == "4"
+    end
+
+    test "goes up the page as well as down" do
+      assert five() |> click("4") |> RowSelection.select_range("5") |> ids() ==
+               ["1", "3", "4", "5"]
+    end
+
+    # The range takes the state of the box clicked first
+    test "after unticking a box, unticks the range" do
+      selection =
+        five() |> RowSelection.toggle_page() |> click("1") |> RowSelection.select_range("2")
+
+      assert ids(selection) == ["3", "5"]
+    end
+
+    test "keeps what's selected outside the range, here and on other pages" do
+      selection = picked(["9", "5"], five()) |> click("1") |> RowSelection.select_range("4")
+      assert ids(selection) == ["1", "4", "5", "9"]
+    end
+
+    test "chains from the box Shift+clicked last" do
+      selection =
+        five() |> click("5") |> RowSelection.select_range("3") |> RowSelection.select_range("2")
+
+      assert ids(selection) == ["1", "2", "3", "4", "5"]
+    end
+
+    test "without a box clicked first, is a click" do
+      assert RowSelection.select_range(five(), "1") == click(five(), "1")
+
+      assert RowSelection.select_range(picked(["1"], five()), "1") ==
+               click(picked(["1"], five()), "1")
+    end
+
+    # A range of one box changes nothing, which would look like a dead click
+    test "on the box clicked last, is a click" do
+      started = click(five(), "3")
+      assert RowSelection.select_range(started, "3") == click(started, "3")
+      assert started |> RowSelection.select_range("3") |> ids() == []
+    end
+
+    test "passes over records that can't be selected" do
+      selection = five(&jazz?/1) |> click("1") |> RowSelection.select_range("2")
+      assert ids(selection) == ["1", "2"]
+    end
+
+    test "with all matching, leaves the range out, or stops leaving it out" do
+      all = all_except([], five())
+      unticked = all |> click("3") |> RowSelection.select_range("4")
+      assert unticked.mode == :all_except
+      assert ids(unticked) == ["1", "3", "4"]
+      assert unticked |> click("1") |> RowSelection.select_range("5") |> ids() == ["4"]
+    end
+
+    # Not on the page shown, or not one `selectable` accepts: from a forged event
+    test "to any other id changes nothing" do
+      started = click(five(&jazz?/1), "1")
+      assert RowSelection.select_range(started, "9") == started
+      assert RowSelection.select_range(started, "4") == started
+      assert RowSelection.start_range(five(&jazz?/1), "4").anchor == nil
+    end
+
+    test "start where the page shows the same records in the same order" do
+      started = click(five(), "3")
+      assert RowSelection.for_page(started, @five).anchor == "3"
+      assert RowSelection.for_page(started, %{@five | count: 21}).anchor == "3"
+    end
+
+    # Another page, sort, filter or search, or the records changed
+    test "start again when the page shows other records, or in another order" do
+      started = click(five(), "3")
+
+      assert RowSelection.for_page(started, %{@five | records: Enum.reverse(@five.records)}).anchor ==
+               nil
+
+      assert RowSelection.for_page(started, %{@five | records: tl(@five.records)}).anchor == nil
+    end
+
+    # The range then goes from an earlier click, which the user may not remember
+    test "start again after the page's box, all matching or clearing" do
+      started = click(five(), "3")
+      assert RowSelection.toggle_page(started).anchor == nil
+      assert RowSelection.clear(started).anchor == nil
+
+      offered = picked(["1", "2", "3", "4", "5"], five()) |> click("3") |> click("3")
+      assert RowSelection.select_all_matching(offered).anchor == nil
+    end
+
+    # A record that becomes one `selectable` refuses: the range starts again
+    test "without a selectable anchor, is a click" do
+      started =
+        click(five(), "4") |> Map.put(:selectable, &jazz?/1) |> RowSelection.for_page(@five)
+
+      assert started.anchor == "4"
+      assert RowSelection.select_range(started, "2") |> ids() == ["2", "4"]
+    end
+
+    test "isn't a change the parent hears of" do
+      refute RowSelection.changed?(five(), RowSelection.start_range(five(), "1"))
+    end
+  end
+
   describe "carry_over/4, when the collection is rebuilt" do
     test "reading the same records, what's picked stays" do
       assert RowSelection.carry_over(picked(["1"]), &jazz?/1, :id, true) ==

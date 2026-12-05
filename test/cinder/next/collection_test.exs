@@ -21,6 +21,7 @@ defmodule Cinder.Next.CollectionTest do
       render_click: 2,
       render_click: 3,
       render_component: 2,
+      render_hook: 3,
       render_patch: 2,
       render_submit: 2,
       refute_patched: 1,
@@ -1348,6 +1349,66 @@ defmodule Cinder.Next.CollectionTest do
       }
 
       assert_receive {:picked, ^expected}
+    end
+
+    # What the `.RangeSelect` hook sends for a Shift+click on a record's box
+    defp shift_click_box(session, id) do
+      unwrap(session, fn view ->
+        view |> with_target("#albums") |> render_hook("select_range", %{"id" => id})
+      end)
+    end
+
+    # Shown by title with the setup's: Abbey, Blue, Kind, Mingus, Nevermind
+    defp range_albums do
+      for {title, genre} <- [{"Kind", :jazz}, {"Mingus", :jazz}, {"Nevermind", :rock}] do
+        generate(album(title: title, genre: genre))
+      end
+    end
+
+    # By its full name: a name LiveView didn't expand reaches no hook in the browser
+    test "the rows have the hook for Shift+click", %{conn: conn} do
+      conn
+      |> visit(selectable(true))
+      |> assert_has(~s(#albums-rows[phx-hook="Cinder.Next.Collection.RangeSelect"]))
+    end
+
+    test "Shift+click selects the records shown between two boxes, telling the parent once",
+         %{conn: conn} do
+      range_albums()
+      session = visit(conn, selectable(true, forward_to: self()))
+
+      session
+      |> click_box("#albums-select-#{album_id("Mingus")}")
+      |> shift_click_box(album_id("Blue"))
+      |> checked(3)
+      |> assert_has("#albums-select-#{album_id("Kind")}[checked]")
+      |> refute_has("#albums-select-#{album_id("Abbey")}[checked]")
+
+      assert_receive {:picked, %{selected_count: 1}}
+      assert_receive {:picked, %{selected_count: 3}}
+      refute_received {:picked, _payload}
+
+      # An id not on the page, or not a string, from a forged event, changes nothing.
+      # `checked/2` renders, so a message the parent was sent has arrived by then
+      session
+      |> shift_click_box(Ash.UUID.generate())
+      |> shift_click_box(%{"forged" => true})
+      |> checked(3)
+
+      refute_received {:picked, _payload}
+    end
+
+    # The range is what's shown, so it starts again when the page changes
+    test "after a filter, Shift+click starts from scratch", %{conn: conn} do
+      range_albums()
+
+      conn
+      |> visit(selectable(true))
+      |> click_box("#albums-select-#{album_id("Blue")}")
+      |> choose("Jazz")
+      |> shift_click_box(album_id("Mingus"))
+      |> checked(2)
+      |> refute_has("#albums-select-#{album_id("Kind")}[checked]")
     end
   end
 

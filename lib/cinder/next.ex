@@ -343,6 +343,15 @@ defmodule Cinder.Next do
   filtering and search, so it can include records that aren't shown. A new argument
   value clears it, as it changes what's read.
 
+  Shift+clicking a box selects every record shown from the box clicked before it, up
+  or down the page, passing over records that can't be selected. If that box was
+  unticked, the range is unticked instead. It's one change, however many records it
+  covers. A range starts again when the page shows other records or another order
+  (paging, sorting, or a filter, search or refresh that changes what's shown), or
+  after the heading's box, selecting all or "Clear selection": Shift+click is then a
+  click, as it is on the box clicked last. It needs Cinder's hooks registered in
+  `app.js`; without them, Shift+click is a click.
+
   `on_selection_change` sends the LiveView
   `{name, %{selected_ids: MapSet, selected_count:, all_matching?:, excluded_ids: MapSet, component_id:}}`,
   with the ids as strings, each time the selection changes. With all matching selected
