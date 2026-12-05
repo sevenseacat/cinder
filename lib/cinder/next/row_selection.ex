@@ -13,6 +13,11 @@ defmodule Cinder.Next.RowSelection do
   # (`selectable`, as the collection gives it: `true` or a function) and how they're
   # told apart (`primary_key`), and of the page shown, the ids its boxes can change
   # (`page_ids`) and how many records match (`total`, `nil` if not counted).
+  #
+  # A range (Shift+click) goes from the box clicked before it (`anchor`) along the
+  # page's ids as shown (`page_order`). It only makes sense on the page it was
+  # started on, so the anchor goes when the page shows other records or another
+  # order, and with every change but a click on a record's box.
 
   alias Cinder.Engine.{Page, Query}
 
@@ -21,6 +26,8 @@ defmodule Cinder.Next.RowSelection do
             selectable: true,
             primary_key: nil,
             page_ids: MapSet.new(),
+            page_order: [],
+            anchor: nil,
             total: nil
 
   @type t :: %__MODULE__{
@@ -29,6 +36,8 @@ defmodule Cinder.Next.RowSelection do
           selectable: boolean() | (term() -> boolean()),
           primary_key: atom() | nil,
           page_ids: MapSet.t(String.t()),
+          page_order: [String.t()],
+          anchor: String.t() | nil,
           total: non_neg_integer() | nil
         }
 
@@ -53,14 +62,22 @@ defmodule Cinder.Next.RowSelection do
     end
   end
 
-  @doc "The selection with `page` shown."
+  @doc """
+  The selection with `page` shown. The anchor stays only while the page shows the
+  same records in the same order: the range it starts is what's shown.
+  """
   def for_page(selection, %Page{records: records, count: count}) do
+    # Without a primary key, nothing can be selected (see `Cinder.Next.Config`)
+    page_order = if selection.primary_key, do: Enum.map(records, &id(selection, &1)), else: []
+
     page_ids =
       for record <- records, selectable?(selection.selectable, record), into: MapSet.new() do
         id(selection, record)
       end
 
-    %{selection | page_ids: page_ids, total: count}
+    anchor = if page_order == selection.page_order, do: selection.anchor
+
+    %{selection | page_ids: page_ids, page_order: page_order, anchor: anchor, total: count}
   end
 
   defp selectable?(selectable, record) when is_function(selectable, 1), do: selectable.(record)
@@ -104,6 +121,55 @@ defmodule Cinder.Next.RowSelection do
   end
 
   @doc """
+  The selection with `id` as where the next range starts, after its box is clicked.
+  Only an id the page's boxes can change can be.
+  """
+  def start_range(selection, id) do
+    if id in selection.page_ids, do: %{selection | anchor: id}, else: selection
+  end
+
+  @doc """
+  The selection after a record's box is Shift+clicked: every record from the anchor
+  to `id`, as shown, takes the anchor's state (selected, or not), and `id` is the
+  next range's anchor. Records that can't be selected are passed over. Without an
+  anchor on the page, or on the anchor itself, it's a click. Only an id the page's
+  boxes can change can be, so any other, from a forged event, changes nothing.
+  """
+  def select_range(%__MODULE__{anchor: anchor, page_ids: page_ids} = selection, id) do
+    cond do
+      id not in page_ids ->
+        selection
+
+      anchor == nil or anchor == id or anchor not in page_ids ->
+        selection |> toggle(id) |> start_range(id)
+
+      true ->
+        range = range(selection.page_order, anchor, id) |> Enum.filter(&(&1 in page_ids))
+        %{put(selection, range, selected?(selection, anchor)) | anchor: id}
+    end
+  end
+
+  # The ids from one to the other, both included, either way round
+  defp range(order, from, to) do
+    [first, last] = Enum.sort([index(order, from), index(order, to)])
+    Enum.slice(order, first..last//1)
+  end
+
+  defp index(order, id), do: Enum.find_index(order, &(&1 == id))
+
+  # Picked, selecting adds the ids; all matching, it stops leaving them out
+  defp put(%__MODULE__{mode: mode, ids: ids} = selection, range, selected?) do
+    add? = if mode == :ids, do: selected?, else: not selected?
+
+    ids =
+      if add?,
+        do: MapSet.union(ids, MapSet.new(range)),
+        else: MapSet.difference(ids, MapSet.new(range))
+
+    %{selection | ids: ids}
+  end
+
+  @doc """
   The selection after the page's box is clicked. It's checked when all of the page
   is selected, so it clears the page, and otherwise selects it, keeping what's
   selected on other pages.
@@ -118,7 +184,7 @@ defmodule Cinder.Next.RowSelection do
         {:all_except, true} -> MapSet.union(ids, page_ids)
       end
 
-    %{selection | ids: ids}
+    %{selection | ids: ids, anchor: nil}
   end
 
   @doc "Whether all of the page is selected. A page with nothing to select isn't."
@@ -146,14 +212,14 @@ defmodule Cinder.Next.RowSelection do
   """
   def select_all_matching(selection) do
     if all_matching_offer(selection) do
-      %{selection | mode: :all_except, ids: MapSet.new()}
+      %{selection | mode: :all_except, ids: MapSet.new(), anchor: nil}
     else
       selection
     end
   end
 
   @doc "Nothing picked."
-  def clear(selection), do: %{selection | mode: :ids, ids: MapSet.new()}
+  def clear(selection), do: %{selection | mode: :ids, ids: MapSet.new(), anchor: nil}
 
   @doc """
   The selection after the query changes from `old` to `new`. Arguments decide what
