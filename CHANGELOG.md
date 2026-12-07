@@ -15,6 +15,10 @@ SPDX-License-Identifier: MIT
 * `Cinder.UrlSync`'s `handle_params/3`, `update_url`, `build_url`, `extract_url_state/1`, `extract_collection_state/1` and `get_url_state/1` are removed, and `@url_state` holds only `params` and `uri`. Remove any call to `Cinder.UrlSync.handle_params/3`: `use Cinder.UrlSync` keeps `@url_state` up to date itself.
 * `Cinder.Filters.Registry.infer_filter_type/2` and `Cinder.Filter.Helpers.humanize_embedded_field/1` are removed.
 
+### Improvements
+
+* Cinder accepts any Gettext 1.x, where it required 1.0.x.
+
 ### Bug fixes
 
 * A form filter whose type raises while processing its input, or has no module, is now left out with an error logged, instead of filtering as text.
