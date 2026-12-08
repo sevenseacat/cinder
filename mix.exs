@@ -60,7 +60,7 @@ defmodule Cinder.MixProject do
       {:ash_sql, ">= 0.6.3", optional: true},
       {:ash_phoenix, "~> 2.3"},
       {:phoenix_live_view, "~> 1.1"},
-      {:gettext, "~> 1.0.0"},
+      {:gettext, "~> 1.0"},
       {:usage_rules, "~> 1.0", only: [:dev]},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
       {:makeup_eex, "~> 2.0", only: :dev},
