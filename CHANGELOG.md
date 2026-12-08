@@ -8,6 +8,10 @@ SPDX-License-Identifier: MIT
 
 ## Unreleased
 
+### Improvements
+
+* Cinder accepts any Gettext 1.x, where it required 1.0.x.
+
 ### Bug fixes
 
 * Tables with `sort_mode="exclusive"` now sort by only the first column when the URL lists several.
