@@ -214,9 +214,19 @@ defmodule Cinder.Next.Collection do
   end
 
   # A forged id, or all matching when it isn't offered, changes nothing (see
-  # `RowSelection`)
+  # `RowSelection`). A record's box clicked is where a range starts; Shift+clicked,
+  # the `.RangeSelect` hook sends the range as one event, however long it is.
   def handle_event("select", %{"id" => id}, socket) do
-    {:noreply, change_selection(socket, RowSelection.toggle(socket.assigns.selection, id))}
+    selection =
+      socket.assigns.selection
+      |> RowSelection.toggle(id)
+      |> RowSelection.start_range(id)
+
+    {:noreply, change_selection(socket, selection)}
+  end
+
+  def handle_event("select_range", %{"id" => id}, socket) do
+    {:noreply, change_selection(socket, RowSelection.select_range(socket.assigns.selection, id))}
   end
 
   def handle_event("select_page", _params, socket) do
@@ -558,7 +568,7 @@ defmodule Cinder.Next.Collection do
             </th>
           </tr>
         </thead>
-        <tbody>
+        <.rows id={"#{@id}-rows"}>
           <tr :for={record <- @page.records}>
             <td :if={@config.selectable != false}>
               <.row_box
@@ -570,7 +580,7 @@ defmodule Cinder.Next.Collection do
             </td>
             <td :for={column <- @columns}>{render_slot(column, record)}</td>
           </tr>
-        </tbody>
+        </.rows>
       </table>
       <div :if={ReadState.loaded?(@read) and @page.records == []}>
         <%= if @empty_slot != [] do %>
@@ -719,6 +729,45 @@ defmodule Cinder.Next.Collection do
       <button type="button" phx-click={@cancel} autofocus>{dgettext("cinder", "Cancel")}</button>
       <button type="button" phx-click={@confirm}>{@label}</button>
     </dialog>
+    """
+  end
+
+  # Shift+click on a record's box sends the range as one event, in place of the box's
+  # own click, so the box shows the server's answer rather than the browser's toggle,
+  # and the text between the two clicks isn't selected. The click stops there, so it
+  # doesn't close what `phx-click-away` would. Without Cinder's hooks in the app,
+  # Shift+click is a click.
+  #
+  # The hook is named in a plain string, as LiveView only gives a colocated hook its
+  # full name there: from an expression, the page gets `.RangeSelect`, which no hook
+  # answers to. So every collection's rows have it, and it acts only on the
+  # collection's own boxes, not on a column's.
+  defp rows(assigns) do
+    ~H"""
+    <tbody id={@id} phx-hook=".RangeSelect">
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".RangeSelect">
+        const box = (event) =>
+          event.shiftKey && event.target.closest?.('input[type=checkbox][phx-click="select"][phx-value-id]')
+
+        export default {
+          mounted() {
+            this.el.addEventListener("mousedown", (event) => {
+              if (box(event)) event.preventDefault()
+            })
+
+            this.el.addEventListener("click", (event) => {
+              const input = box(event)
+              if (!input) return
+              event.preventDefault()
+              event.stopPropagation()
+              input.focus({preventScroll: true})
+              this.pushEventTo(this.el, "select_range", {id: input.getAttribute("phx-value-id")})
+            })
+          }
+        }
+      </script>
+      {render_slot(@inner_block)}
+    </tbody>
     """
   end
 
