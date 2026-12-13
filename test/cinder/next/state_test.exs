@@ -92,31 +92,41 @@ defmodule Cinder.Next.StateTest do
       page_size: 25
     }
 
+    # The query part of the carry-over, which is all of it, for now
+    defp carry_over(query, old, new, same_records?) do
+      State.carry_over(%State{query: query}, old, new, same_records?).query
+    end
+
+    test "carries over the state" do
+      old = config(fields())
+      assert State.carry_over(%State{query: @query}, old, old, true) == %State{query: @query}
+    end
+
     test "the user's choices stay, and the page too while the records are the same" do
       old = config(fields())
       new = config(fields() ++ [field("price", sort: true)])
-      assert State.carry_over(@query, old, new, true) == @query
+      assert carry_over(@query, old, new, true) == @query
     end
 
     test "back to the first page when the records aren't the same, or the page size changes" do
       old = config(fields())
-      assert State.carry_over(@query, old, old, false) == %{@query | page: 1}
+      assert carry_over(@query, old, old, false) == %{@query | page: 1}
 
-      assert State.carry_over(@query, old, config(fields(), pagination: [size: 10]), true) ==
+      assert carry_over(@query, old, config(fields(), pagination: [size: 10]), true) ==
                %{@query | page: 1, page_size: 10}
     end
 
     test "what's no longer sortable, filterable or searchable is dropped" do
       new = config([field("title"), field("genre", filter: true)])
 
-      assert State.carry_over(@query, config(fields()), new, true) ==
+      assert carry_over(@query, config(fields()), new, true) ==
                %{@query | sort: [], filters: %{"genre" => @rock}, search: "", page: 1}
     end
 
     test "a sort still at the old default becomes the new one" do
       old = config(fields(), query: Ash.Query.sort(Music.Album, title: :desc))
       new = config(fields(), query: Ash.Query.sort(Music.Album, title: :asc))
-      assert State.carry_over(@query, old, new, true).sort == [{"title", :asc}]
+      assert carry_over(@query, old, new, true).sort == [{"title", :asc}]
     end
 
     test "the user's page size stays while it's offered, and the page with it" do
@@ -124,29 +134,29 @@ defmodule Cinder.Next.StateTest do
       query = %{@query | page_size: 10}
       old = config(fields(), pagination: sizes)
       new = config(fields() ++ [field("price")], pagination: sizes)
-      assert State.carry_over(query, old, new, true) == query
+      assert carry_over(query, old, new, true) == query
     end
 
     test "a page size still at the old default becomes the new one" do
       old = config(fields(), pagination: [size: 25, size_options: [25, 50]])
       new = config(fields(), pagination: [size: 50, size_options: [25, 50]])
-      assert State.carry_over(@query, old, new, true) == %{@query | page_size: 50, page: 1}
+      assert carry_over(@query, old, new, true) == %{@query | page_size: 50, page: 1}
     end
 
     test "a page size no longer offered becomes the default" do
       query = %{@query | page_size: 10}
       old = config(fields(), pagination: [size: 25, size_options: [10, 25]])
       new = config(fields(), pagination: [size: 25, size_options: [25, 50]])
-      assert State.carry_over(query, old, new, true) == %{@query | page_size: 25, page: 1}
+      assert carry_over(query, old, new, true) == %{@query | page_size: 25, page: 1}
     end
 
     # Under its `param`, as the form and the URL give it
     test "an argument's value stays while it's declared" do
       query = %{@query | arguments: %{"style" => @rock}}
       old = config(fields(), [action: :by_genre], [{"genre", "style"}])
-      assert State.carry_over(query, old, old, true).arguments == %{"style" => @rock}
+      assert carry_over(query, old, old, true).arguments == %{"style" => @rock}
 
-      assert State.carry_over(query, old, config(fields(), action: :by_genre), false).arguments ==
+      assert carry_over(query, old, config(fields(), action: :by_genre), false).arguments ==
                %{}
     end
   end
@@ -154,9 +164,23 @@ defmodule Cinder.Next.StateTest do
   # What each param means is `Cinder.Params`'; these check the collection's config
   # reaches it
   describe "from_url/2" do
+    defp from_url(params, config), do: State.from_url(params, config).query
+
+    test "an empty URL is the state the collection starts with" do
+      config = config(fields())
+      assert State.from_url(%{}, config) == State.start(config)
+      assert State.start(config) == %State{query: %Query{sort: [], page_size: 25}}
+    end
+
+    test "is undone by to_url/2" do
+      config = config(fields())
+      params = %{"search" => "ab", "sort" => "-title"}
+      assert State.to_url(State.from_url(params, config), config) == params
+    end
+
     test "a search, only when the collection has a search box" do
-      assert State.from_url(%{"search" => "ab"}, config(fields())).search == "ab"
-      assert State.from_url(%{"search" => "ab"}, config([field("title")])).search == ""
+      assert from_url(%{"search" => "ab"}, config(fields())).search == "ab"
+      assert from_url(%{"search" => "ab"}, config([field("title")])).search == ""
     end
 
     test "a page number on offset pages, and a cursor on keyset pages" do
@@ -164,26 +188,26 @@ defmodule Cinder.Next.StateTest do
       offset = config(fields(), action: :paginated, pagination: [mode: :offset])
       keyset = config(fields(), action: :paginated, pagination: [mode: :keyset])
 
-      assert {State.from_url(params, offset).page, State.from_url(params, offset).cursor} ==
+      assert {from_url(params, offset).page, from_url(params, offset).cursor} ==
                {3, nil}
 
-      assert {State.from_url(params, keyset).page, State.from_url(params, keyset).cursor} ==
+      assert {from_url(params, keyset).page, from_url(params, keyset).cursor} ==
                {1, {:after, "abc"}}
     end
 
     test "only the first sort, when the collection sorts by one field at a time" do
       params = %{"sort" => "-title,genre"}
       fields = [field("title", sort: true), field("genre", sort: true)]
-      assert State.from_url(params, config(fields)).sort == [{"title", :desc}, {"genre", :asc}]
+      assert from_url(params, config(fields)).sort == [{"title", :desc}, {"genre", :asc}]
 
-      assert State.from_url(params, config(fields, sort: [mode: :exclusive])).sort ==
+      assert from_url(params, config(fields, sort: [mode: :exclusive])).sort ==
                [{"title", :desc}]
     end
 
     test "a page size, only when it's offered" do
       config = config(fields(), pagination: [size: 25, size_options: [10, 25]])
-      assert State.from_url(%{"page_size" => "10"}, config).page_size == 10
-      assert State.from_url(%{"page_size" => "50"}, config).page_size == 25
+      assert from_url(%{"page_size" => "10"}, config).page_size == 10
+      assert from_url(%{"page_size" => "50"}, config).page_size == 25
     end
   end
 

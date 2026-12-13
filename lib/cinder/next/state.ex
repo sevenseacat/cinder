@@ -4,24 +4,26 @@
 
 defmodule Cinder.Next.State do
   @moduledoc false
-  # How a collection's state changes as the user works with it, and how it's read
-  # from and written to the URL, as pure functions. For now its state is a
-  # `Cinder.Engine.Query`; once there's more state that isn't query (layout, hidden
-  # columns), this becomes the struct holding it all. The selection is
-  # `Cinder.Next.RowSelection`'s. The URL is here, not in `Cinder.Params` (which turns
-  # the query's strings into values), because that state goes in the URL too.
+  # What the user has chosen that's kept through a reload, by being in the URL: the
+  # query (a `Cinder.Engine.Query`), for now. How it changes as the user works with
+  # it, and how it's read from and written to the URL, as pure functions. The
+  # selection isn't kept, and is `Cinder.Next.RowSelection`'s. The URL is here, not
+  # in `Cinder.Params` (which turns the query's strings into values), because the
+  # layout will go in it too.
 
   alias Cinder.Engine.{Argument, Field, Page, Query}
   alias Cinder.Next.Config
   alias Cinder.Params
 
-  @doc "The query a new collection starts with: the default sort, on the first page."
+  defstruct query: %Query{}
+
+  @doc "The state a new collection starts with: the default sort, on the first page."
   def start(%Config{} = config) do
-    %Query{sort: config.sort.default, page_size: config.pagination[:size]}
+    %__MODULE__{query: %Query{sort: config.sort.default, page_size: config.pagination[:size]}}
   end
 
   @doc """
-  The query a URL's params ask for, from what the collection was started with.
+  The state a URL's params ask for, from what the collection was started with.
   Anything in them the collection can't use is left out: the URL is the user's to
   edit.
   """
@@ -34,12 +36,12 @@ defmodule Cinder.Next.State do
       page_sizes: config.pagination[:size_options]
     ]
 
-    Params.from_url(params, config.fields, start(config), opts)
+    %__MODULE__{query: Params.from_url(params, config.fields, start(config).query, opts)}
   end
 
-  @doc "The query as URL params, leaving out whatever is as the collection started."
-  def to_url(query, %Config{} = config) do
-    Params.to_url(query, config.fields, start(config), arguments: config.arguments)
+  @doc "The state as URL params, leaving out whatever is as the collection started."
+  def to_url(%__MODULE__{} = state, %Config{} = config) do
+    Params.to_url(state.query, config.fields, start(config).query, arguments: config.arguments)
   end
 
   @doc """
@@ -109,13 +111,17 @@ defmodule Cinder.Next.State do
   end
 
   @doc """
-  The query when the declarations change from `old` to `config`. The user's sort,
+  The state when the declarations change from `old` to `config`. The user's sort,
   filters, argument values, search and page size carry over, minus what's no longer
   declared or offered, though a sort or a page size the user hadn't changed from the
   old default becomes the new one. The page carries over too, if the records are the
   same (`same_records?`) and nothing else changed, and otherwise it's the first.
   """
-  def carry_over(query, %Config{} = old, %Config{} = config, same_records?) do
+  def carry_over(%__MODULE__{} = state, %Config{} = old, %Config{} = config, same_records?) do
+    %{state | query: carry_over_query(state.query, old, config, same_records?)}
+  end
+
+  defp carry_over_query(query, old, config, same_records?) do
     sortable = for %Field{sortable?: true, name: name} <- config.fields, do: name
     filterable = for %{column: column} <- config.filters, do: column.field
     searchable? = Enum.any?(config.fields, & &1.searchable?)
