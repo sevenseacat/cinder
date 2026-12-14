@@ -1859,8 +1859,8 @@ defmodule Cinder.Next.CollectionTest do
 
     # The rule is `BulkActionState.carry_over/2`'s; this checks the rebuild hands it the
     # new bulk actions
-    test "a confirm waiting when the parent changes its action asks the new question, and goes with the action",
-         %{conn: conn} do
+    # A Delete waiting for its confirm, and a function the parent changes it with
+    defp waiting_delete(conn) do
       path =
         Fixture.register(fn assigns ->
           ~H"""
@@ -1871,7 +1871,7 @@ defmodule Cinder.Next.CollectionTest do
               :if={assigns[:delete] != :removed}
               action={:destroy}
               label="Delete"
-              confirm={assigns[:delete] || "Delete {count} albums?"}
+              confirm={Map.get(assigns, :delete, "Delete {count} albums?")}
             />
           </Cinder.Next.collection>
           """
@@ -1890,12 +1890,39 @@ defmodule Cinder.Next.CollectionTest do
         end)
       end
 
+      {session, parent}
+    end
+
+    test "a confirm waiting when the parent changes its action asks the new question, and goes with the action",
+         %{conn: conn} do
+      {_session, parent} = waiting_delete(conn)
+
       parent.(&assign(&1, :delete, "Really delete {count}?"))
       |> assert_has("#albums-bulk-confirm p", text: "Really delete 1?")
 
       parent.(&assign(&1, :delete, :removed))
       |> refute_has("#albums-bulk-confirm")
       |> refute_has("#albums-bulk button[disabled]", text: "Remaster")
+    end
+
+    # Removing the question mustn't answer it: the action needs a fresh click
+    test "a confirm waiting when the parent drops its question goes, without running",
+         %{conn: conn} do
+      {session, parent} = waiting_delete(conn)
+
+      parent.(&assign(&1, :delete, nil))
+      |> refute_has("#albums-bulk-confirm")
+      |> refute_has("#albums-bulk button[disabled]", text: "Delete")
+
+      Process.sleep(Application.fetch_env!(:cinder, :bulk_action_confirm_delay))
+
+      session
+      |> unwrap(fn view ->
+        render_click(with_target(view, "#albums"), "confirm_bulk_action", %{"name" => "destroy"})
+      end)
+      |> assert_has("#albums tbody tr", text: "Abbey")
+
+      assert Enum.count(Ash.read!(Music.Album)) == 2
     end
 
     test "the app's confirm component is used everywhere, unless a collection gives its own",

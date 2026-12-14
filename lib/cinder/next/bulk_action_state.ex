@@ -47,13 +47,17 @@ defmodule Cinder.Next.BulkActionState do
 
   @doc """
   When the collection is rebuilt with `bulk_actions`: a waiting confirm asks about
-  its action as now declared, and goes if the action has. A running action is left
-  to finish.
+  its action as now declared, and goes if the action has, or no longer asks. A
+  running action is left to finish.
   """
   def carry_over({:confirming, %{name: name}, asked_at}, bulk_actions) do
     case Enum.find(bulk_actions, &(&1.name == name)) do
-      nil -> :idle
-      bulk_action -> {:confirming, bulk_action, asked_at}
+      %{confirm: confirm} = bulk_action when confirm != nil ->
+        {:confirming, bulk_action, asked_at}
+
+      # Gone, or no longer asking: dropping the question mustn't answer it
+      _gone_or_unasked ->
+        :idle
     end
   end
 

@@ -64,6 +64,7 @@ defmodule Cinder.Next.BulkActionStateTest do
                {:confirming, reworded, 1000}
 
       assert BulkActionState.carry_over(@confirming, [@remaster]) == :idle
+      assert BulkActionState.carry_over(@confirming, [%{@delete | confirm: nil}]) == :idle
     end
 
     test "a running action is left to finish" do
