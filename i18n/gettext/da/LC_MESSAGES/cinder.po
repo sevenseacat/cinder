@@ -198,3 +198,23 @@ msgstr "%{label}, faldende"
 #, elixir-autogen, elixir-format
 msgid "Sort by"
 msgstr "Sortér efter"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Grid"
+msgstr "Gitter"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Layout"
+msgstr "Visning"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "List"
+msgstr "Liste"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Table"
+msgstr "Tabel"

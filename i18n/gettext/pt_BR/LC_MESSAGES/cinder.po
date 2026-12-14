@@ -195,3 +195,23 @@ msgstr "%{label}, decrescente"
 #, elixir-autogen, elixir-format
 msgid "Sort by"
 msgstr "Ordenar por"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Grid"
+msgstr "Grade"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Layout"
+msgstr "Visualização"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "List"
+msgstr "Lista"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Table"
+msgstr "Tabela"

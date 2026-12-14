@@ -335,4 +335,64 @@ defmodule Cinder.Next.StateTest do
       end
     end
   end
+
+  describe "layouts" do
+    # With an `<:item>`, so any layouts can be listed, and content only for a table
+    defp layouts(layout) do
+      options = [id: "albums", resource: Music.Album, layout: layout]
+      content = if :table in layout, do: [], else: [inner_block: nil]
+      Config.build(options, [field("title", [sort: true] ++ content)], [], [], true)
+    end
+
+    test "a collection starts on its first layout" do
+      assert State.start(layouts([:grid, :table])).layout == :grid
+      assert State.start(config(fields())).layout == :table
+    end
+
+    test "switching to a layout it has" do
+      config = layouts([:table, :grid])
+      state = State.start(config)
+      assert State.switch_layout(state, "grid", config) == {:ok, %{state | layout: :grid}}
+    end
+
+    # From a tampered event, or the layout already shown
+    test "a layout it doesn't have, or the one shown, changes nothing" do
+      config = layouts([:table, :grid])
+      state = State.start(config)
+
+      for value <- ["list", "cards", "", "table"] do
+        assert State.switch_layout(state, value, config) == :ignore
+      end
+    end
+
+    test "the URL has the layout only when it isn't the first, and the URL's is ignored if it isn't one" do
+      config = layouts([:table, :grid])
+      grid = %{State.start(config) | layout: :grid}
+
+      assert State.to_url(State.start(config), config) == %{}
+      assert State.to_url(grid, config) == %{"layout" => "grid"}
+      assert State.from_url(%{"layout" => "grid"}, config) == grid
+
+      for value <- ["list", "cards", ["grid"]] do
+        assert State.from_url(%{"layout" => value}, config) == State.start(config)
+      end
+    end
+
+    test "the layout is one of the URL's params only when there's a choice" do
+      assert "layout" in State.url_keys(layouts([:table, :grid]))
+      refute "layout" in State.url_keys(layouts([:grid]))
+    end
+
+    test "on a rebuild, a layout still listed stays, and the first one shown follows the new first" do
+      old = layouts([:table, :grid, :list])
+      grid = %{State.start(old) | layout: :grid}
+      list = %{State.start(old) | layout: :list}
+
+      assert State.carry_over(grid, old, layouts([:list, :grid]), true).layout == :grid
+      assert State.carry_over(list, old, layouts([:table, :grid]), true).layout == :table
+
+      assert State.carry_over(State.start(old), old, layouts([:grid, :table]), true).layout ==
+               :grid
+    end
+  end
 end

@@ -198,3 +198,23 @@ msgstr "%{label}, aflopend"
 #, elixir-autogen, elixir-format
 msgid "Sort by"
 msgstr "Sorteren op"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Grid"
+msgstr "Raster"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Layout"
+msgstr "Weergave"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "List"
+msgstr "Lijst"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Table"
+msgstr "Tabel"

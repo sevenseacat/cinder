@@ -5,21 +5,25 @@
 defmodule Cinder.Next.State do
   @moduledoc false
   # What the user has chosen that's kept through a reload, by being in the URL: the
-  # query (a `Cinder.Engine.Query`), for now. How it changes as the user works with
-  # it, and how it's read from and written to the URL, as pure functions. The
-  # selection isn't kept, and is `Cinder.Next.RowSelection`'s. The URL is here, not
-  # in `Cinder.Params` (which turns the query's strings into values), because the
-  # layout will go in it too.
+  # query (a `Cinder.Engine.Query`) and the layout shown. How it changes as the user
+  # works with it, and how it's read from and written to the URL, as pure functions.
+  # The selection isn't kept, and is `Cinder.Next.RowSelection`'s. The URL is here,
+  # not in `Cinder.Params` (which turns the query's strings into values), because
+  # the layout isn't the engine's.
 
   alias Cinder.Engine.{Argument, Field, Page, Query}
   alias Cinder.Next.Config
   alias Cinder.Params
 
-  defstruct query: %Query{}
+  defstruct query: %Query{}, layout: :table
 
-  @doc "The state a new collection starts with: the default sort, on the first page."
+  @doc """
+  The state a new collection starts with: the default sort, on the first page, in the
+  first layout.
+  """
   def start(%Config{} = config) do
-    %__MODULE__{query: %Query{sort: config.sort.default, page_size: config.pagination[:size]}}
+    query = %Query{sort: config.sort.default, page_size: config.pagination[:size]}
+    %__MODULE__{query: query, layout: config.layout}
   end
 
   @doc """
@@ -36,12 +40,22 @@ defmodule Cinder.Next.State do
       page_sizes: config.pagination[:size_options]
     ]
 
-    %__MODULE__{query: Params.from_url(params, config.fields, start(config).query, opts)}
+    %__MODULE__{
+      query: Params.from_url(params, config.fields, start(config).query, opts),
+      layout: listed_layout(config, params["layout"]) || config.layout
+    }
   end
 
   @doc "The state as URL params, leaving out whatever is as the collection started."
   def to_url(%__MODULE__{} = state, %Config{} = config) do
-    Params.to_url(state.query, config.fields, start(config).query, arguments: config.arguments)
+    params =
+      Params.to_url(state.query, config.fields, start(config).query, arguments: config.arguments)
+
+    if state.layout == config.layout do
+      params
+    else
+      Map.put(params, "layout", Atom.to_string(state.layout))
+    end
   end
 
   @doc """
@@ -66,7 +80,24 @@ defmodule Cinder.Next.State do
 
   @doc "Every URL param the collection may write, so the URL's other params are kept."
   def url_keys(%Config{} = config) do
-    Params.url_keys(config.fields, arguments: config.arguments)
+    Params.url_keys(config.fields, arguments: config.arguments) ++
+      Config.layout_params(config.layouts)
+  end
+
+  @doc """
+  The state after switching to a layout (the event's string). One the collection
+  doesn't list (from a tampered event), or the one shown, is ignored.
+  """
+  def switch_layout(%__MODULE__{layout: shown} = state, value, %Config{} = config) do
+    case listed_layout(config, value) do
+      layout when layout not in [nil, shown] -> {:ok, %{state | layout: layout}}
+      _ignored -> :ignore
+    end
+  end
+
+  # Matched as strings, so a value from outside never becomes an atom
+  defp listed_layout(config, value) do
+    Enum.find(config.layouts, &(Atom.to_string(&1) == value))
   end
 
   @doc """
@@ -131,10 +162,20 @@ defmodule Cinder.Next.State do
   filters, argument values, search and page size carry over, minus what's no longer
   declared or offered, though a sort or a page size the user hadn't changed from the
   old default becomes the new one. The page carries over too, if the records are the
-  same (`same_records?`) and nothing else changed, and otherwise it's the first.
+  same (`same_records?`) and nothing else changed, and otherwise it's the first. The
+  layout carries over if it's still listed, unless it's the old first one, which
+  becomes the new first.
   """
   def carry_over(%__MODULE__{} = state, %Config{} = old, %Config{} = config, same_records?) do
-    %{state | query: carry_over_query(state.query, old, config, same_records?)}
+    %{
+      state
+      | query: carry_over_query(state.query, old, config, same_records?),
+        layout: carry_over_layout(state.layout, old.layout, config)
+    }
+  end
+
+  defp carry_over_layout(layout, old_first, config) do
+    if layout != old_first and layout in config.layouts, do: layout, else: config.layout
   end
 
   defp carry_over_query(query, old, config, same_records?) do

@@ -104,11 +104,22 @@ defmodule Cinder.Next.Collection do
       )
       |> change_selection(selection(old, config))
 
+    same_query? = old[:state] != nil and old.state.query == state.query
+
+    # A rebuild that moves the state (back to the first page, say) moves the URL too
+    socket =
+      if new_url_params == nil and state != old[:state] do
+        move(socket, state)
+      else
+        change_state(socket, state)
+      end
+
+    # `change_state/2` reads a new query. The same one is read again only if what
+    # reads it changed; otherwise the page shown is kept, under the new config.
     cond do
       !read_again?(old, config, state.query) -> after_read(socket)
-      # A rebuild that moves the state (back to the first page, say) moves the URL too
-      new_url_params == nil and state != old[:state] -> move(socket, state)
-      true -> change_state(socket, state)
+      same_query? -> read(socket)
+      true -> socket
     end
   end
 
@@ -209,6 +220,16 @@ defmodule Cinder.Next.Collection do
 
     case State.change_page_size(state.query, size, config) do
       {:ok, query} -> {:noreply, request(socket, %{state | query: query})}
+      :ignore -> {:noreply, socket}
+    end
+  end
+
+  # Which layouts can be switched to are `State`'s. A switch reads nothing.
+  def handle_event("layout", %{"layout" => layout}, socket) do
+    %{config: config, state: state} = socket.assigns
+
+    case State.switch_layout(state, layout, config) do
+      {:ok, state} -> {:noreply, request(socket, state)}
       :ignore -> {:noreply, socket}
     end
   end
@@ -320,7 +341,7 @@ defmodule Cinder.Next.Collection do
   # user can try again.
   defp bulk_action_done(socket, result) do
     {status, value, errors} = bulk_result(result)
-    %{config: config, bulk_action: {:running, bulk_action, count}, state: state} = socket.assigns
+    %{config: config, bulk_action: {:running, bulk_action, count}} = socket.assigns
 
     if config.on_bulk_action_result do
       payload = %{
@@ -341,7 +362,7 @@ defmodule Cinder.Next.Collection do
       socket
     else
       selection = RowSelection.clear(socket.assigns.selection)
-      socket |> change_selection(selection) |> change_state(state)
+      socket |> change_selection(selection) |> read()
     end
   end
 
@@ -407,8 +428,9 @@ defmodule Cinder.Next.Collection do
     change_state(socket, state)
   end
 
-  # Every new state (or the same one read again), and the reactions to it, then the
-  # read
+  # Every new state, and the reactions to it, then a read if the query changed (or
+  # it's the first). A new layout alone reads nothing. What reads the same query
+  # again on purpose (a bulk action, retrying, a rebuild) calls `read/1` itself.
   defp change_state(socket, %State{query: query} = state) do
     old = socket.assigns[:state]
 
@@ -422,7 +444,8 @@ defmodule Cinder.Next.Collection do
         socket
       end
 
-    socket |> assign(:state, state) |> read()
+    socket = assign(socket, :state, state)
+    if old == nil or old.query != query, do: read(socket), else: socket
   end
 
   # Every page read (or the same page, when a rebuild changes what can be done with
@@ -538,6 +561,23 @@ defmodule Cinder.Next.Collection do
           })}
         </div>
       </form>
+      <div
+        :if={match?([_, _ | _], @config.layouts)}
+        id={"#{@id}-layout"}
+        role="group"
+        aria-label={dgettext("cinder", "Layout")}
+      >
+        <button
+          :for={layout <- @config.layouts}
+          type="button"
+          aria-pressed={to_string(layout == @state.layout)}
+          phx-click="layout"
+          phx-value-layout={layout}
+          phx-target={@myself}
+        >
+          {layout_label(layout)}
+        </button>
+      </div>
       <.bulk_bar
         :if={@config.bulk_actions != []}
         id={"#{@id}-bulk"}
@@ -549,7 +589,7 @@ defmodule Cinder.Next.Collection do
         confirm_component={@config.bulk_action_confirm || (&bulk_action_confirm/1)}
         target={@myself}
       />
-      <table :if={@config.layout == :table} aria-busy={ReadState.loading?(@read) && "true"}>
+      <table :if={@state.layout == :table} aria-busy={ReadState.loading?(@read) && "true"}>
         <thead>
           <tr>
             <th :if={@config.selectable != false}>
@@ -595,18 +635,18 @@ defmodule Cinder.Next.Collection do
       </table>
       <%!-- A grid and a list are the same list of items, until theming lays them out --%>
       <.sort_choice
-        :if={@config.layout != :table and @config.sort.choices != []}
+        :if={@state.layout != :table and @config.sort.choices != []}
         id={"#{@id}-sort"}
         label={@config.sort.label}
         choices={@config.sort.choices}
         sort={@state.query.sort}
         target={@myself}
       />
-      <label :if={@config.layout != :table and @config.selectable != false}>
+      <label :if={@state.layout != :table and @config.selectable != false}>
         <.page_box selection={@selection} aria_label={nil} target={@myself} />
         {dgettext("cinder", "Select all on this page")}
       </label>
-      <ul :if={@config.layout != :table} aria-busy={ReadState.loading?(@read) && "true"}>
+      <ul :if={@state.layout != :table} aria-busy={ReadState.loading?(@read) && "true"}>
         <li :for={record <- @page.records}>
           <.row_box
             :if={@config.selectable != false}
@@ -852,6 +892,10 @@ defmodule Cinder.Next.Collection do
     </form>
     """
   end
+
+  defp layout_label(:table), do: dgettext("cinder", "Table")
+  defp layout_label(:grid), do: dgettext("cinder", "Grid")
+  defp layout_label(:list), do: dgettext("cinder", "List")
 
   # The field's label is the app's, translated by the app if it gives one
   defp choice_label(%{label: label, direction: direction}) do

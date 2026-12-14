@@ -11,6 +11,8 @@ defmodule Cinder.Next.CollectionTest do
     only: [
       element: 2,
       element: 3,
+      has_element?: 2,
+      has_element?: 3,
       assert_patch: 3,
       live: 2,
       render: 1,
@@ -422,6 +424,26 @@ defmodule Cinder.Next.CollectionTest do
       parent.(&assign(&1, :query, Ash.Query.sort(Music.Album, title: :desc)))
       |> assert_has("#albums nav", text: "Page 1 of 3")
       |> titles(["Echo", "Dark"])
+    end
+
+    # The user's state is the same, so only the new config says to read again
+    test "when the parent changes what's read, on the page the user is on, it's read again",
+         %{conn: conn} do
+      path =
+        Fixture.register(fn assigns ->
+          ~H"""
+          <Cinder.Next.collection id="albums" query={assigns[:query] || Ash.Query.new(Music.Album)}>
+            <:field :let={album} name="title">{album.title}</:field>
+          </Cinder.Next.collection>
+          """
+        end)
+
+      {:ok, view, _html} = live(conn, path)
+      Fixture.run(view, &assign(&1, :query, Ash.Query.filter(Music.Album, title == "Abbey")))
+
+      html = render(view)
+      assert html =~ "Abbey"
+      refute html =~ "Blue"
     end
 
     test "no controls when everything fits on one page", %{conn: conn} do
@@ -1446,6 +1468,71 @@ defmodule Cinder.Next.CollectionTest do
       |> visit(sorted_grid(Ash.Query.sort(Music.Album, title: :desc)))
       |> assert_has("#albums li:first-child", text: "Blue")
       |> assert_has("#albums-sort option[selected]", text: "Title, descending")
+    end
+
+    # The parent can change the layouts with `assign(socket, :layouts, ...)`
+    defp switching(opts \\ []) do
+      Fixture.register(fn assigns ->
+        assigns =
+          assign(assigns, synced?: opts[:synced?], layouts: assigns[:layouts] || [:table, :grid])
+
+        ~H"""
+        <Cinder.Next.collection
+          id="albums"
+          query={Ash.Query.sort(Music.Album, :title)}
+          layout={@layouts}
+          url_state={if(@synced?, do: @url_state)}
+        >
+          <:field :let={album} name="title">{album.title}</:field>
+          <:item :let={album}>{album.title} card</:item>
+        </Cinder.Next.collection>
+        """
+      end)
+    end
+
+    test "switches between its layouts, in their order, without reading again", %{conn: conn} do
+      {:ok, view, _html} = live(conn, switching())
+      assert has_element?(view, "#albums table")
+      assert view |> element("#albums-layout") |> render() =~ ~r/Table.*Grid/s
+      assert has_element?(view, ~s(#albums-layout button[aria-pressed="true"]), "Table")
+      reject(Ash, :read, 2)
+
+      view |> element("#albums-layout button", "Grid") |> render_click()
+      assert has_element?(view, "#albums li", "Abbey card")
+      refute has_element?(view, "#albums table")
+      assert has_element?(view, ~s(#albums-layout button[aria-pressed="true"]), "Grid")
+
+      view |> element("#albums-layout button", "Table") |> render_click()
+      assert has_element?(view, "#albums td", "Abbey")
+    end
+
+    test "synced, the layout goes in the URL until it's back to the first", %{conn: conn} do
+      path = switching(synced?: true)
+
+      conn
+      |> visit(path <> "?layout=grid")
+      |> assert_has("#albums li", text: "Abbey card")
+
+      conn
+      |> visit(path)
+      |> tap(fn _session -> reject(Ash, :read, 2) end)
+      |> click_button("#albums-layout button", "Grid")
+      |> assert_path(path, query_params: %{layout: "grid"}, timeout: 500)
+      |> assert_has("#albums li", text: "Abbey card")
+      |> click_button("#albums-layout button", "Table")
+      |> assert_path(path, query_params: %{}, timeout: 500)
+      |> assert_has("#albums td", text: "Abbey")
+    end
+
+    # The rule is `State.carry_over/4`'s; this checks a rebuild that reads the same
+    # records still shows the carried-over layout
+    test "a new first layout from the parent is shown, if the user hadn't switched",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, switching())
+      reject(Ash, :read, 2)
+
+      Fixture.run(view, &assign(&1, :layouts, [:grid, :table]))
+      assert has_element?(view, "#albums li", "Abbey card")
     end
   end
 

@@ -18,13 +18,13 @@ defmodule CinderDevWeb.Next.GridLive do
       <Cinder.Next.collection
         id="albums-grid"
         resource={Music.Album}
-        layout={:grid}
+        layout={[:grid, :table]}
         url_state={@url_state}
       >
-        <:field name="title" filter sort />
-        <:field name="artist.name" />
-        <:field name="genre" filter />
-        <:field name="price" sort />
+        <:field :let={album} name="title" filter sort>{album.title}</:field>
+        <:field :let={album} name="artist.name" label="Artist">{album.artist.name}</:field>
+        <:field :let={album} name="genre" filter>{album.genre}</:field>
+        <:field :let={album} name="price" sort>${Decimal.to_string(album.price)}</:field>
         <:item :let={album}>
           <h3>{album.title}</h3>
           <p>{album.artist.name}, {album.genre}</p>

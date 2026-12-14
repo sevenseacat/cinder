@@ -85,6 +85,13 @@ defmodule Cinder.Next.Config do
       old.pagination[:mode] == new.pagination[:mode]
   end
 
+  @doc """
+  The collection's URL params for its layout, besides the engine's: `layout`, when
+  there are layouts to switch between.
+  """
+  def layout_params([_, _ | _]), do: ["layout"]
+  def layout_params(_layouts), do: []
+
   def build(options, field_slots, argument_slots, bulk_action_slots, item?) do
     # The schema fills in the page size, so whether `pagination` was given is asked first
     paginate? = options[:pagination] not in [nil, []]
@@ -95,7 +102,7 @@ defmodule Cinder.Next.Config do
     fields = Enum.map(declared, &field!(source, &1))
     declared = Enum.zip_with(declared, fields, &labelled/2)
     columns = Enum.filter(declared, & &1.column?)
-    arguments = arguments!(source, action, argument_slots, declared)
+    arguments = arguments!(source, action, argument_slots, declared, options[:layout])
 
     %__MODULE__{
       source: source,
@@ -272,13 +279,13 @@ defmodule Cinder.Next.Config do
   end
 
   # Each argument with its input's label
-  defp arguments!(source, action, argument_slots, declared) do
+  defp arguments!(source, action, argument_slots, declared, layouts) do
     Enum.each(argument_slots, &argument_without_content!/1)
 
     argument_slots
     |> Enum.map(&Schema.validate_argument!/1)
     |> tap(&arguments_once!/1)
-    |> tap(&params_unclashed!(&1, declared))
+    |> tap(&params_unclashed!(&1, declared, layouts))
     |> Enum.map(fn attributes ->
       input = attributes[:input]
 
@@ -295,11 +302,12 @@ defmodule Cinder.Next.Config do
   # An argument's input shares the form and the URL with the fields' filters, the
   # collection's own params and the other arguments, so its param can't be one of
   # theirs. An argument's name can't be changed, so its param can be.
-  defp params_unclashed!(arguments, declared) do
+  defp params_unclashed!(arguments, declared, layouts) do
     shared = " in the form and the URL"
+    own = Params.own_keys() ++ layout_params(layouts)
 
     taken =
-      Map.new(Params.own_keys(), &{&1, ~s(the collection's own URL param "#{&1}")})
+      Map.new(own, &{&1, ~s(the collection's own URL param "#{&1}")})
       |> Map.merge(Map.new(declared, &{&1.field, ~s(<:field name="#{&1.field}">) <> shared}))
 
     Enum.reduce(arguments, taken, fn attributes, taken ->

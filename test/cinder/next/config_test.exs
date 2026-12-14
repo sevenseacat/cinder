@@ -1072,6 +1072,18 @@ defmodule Cinder.Next.ConfigTest do
                    end
     end
 
+    test "an argument's `param` can't be `layout` when the collection can switch layouts" do
+      switching = @by_inputs ++ [layout: [:table, :grid]]
+      arguments = [argument("title", param: "layout")]
+
+      assert_raise ArgumentError,
+                   ~s(<:argument name="title"> clashes with the collection's own URL param "layout": ) <>
+                     ~s(give it another name there with `param`),
+                   fn -> build([field("title")], switching, arguments, [], true) end
+
+      assert [%{param: "layout"}] = build([field("title")], @by_inputs, arguments).arguments
+    end
+
     test "a `param` is what an argument goes by in the form and the URL" do
       config =
         build([field("title")], @by_inputs, [
