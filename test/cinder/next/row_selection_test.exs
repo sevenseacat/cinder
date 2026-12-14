@@ -75,9 +75,15 @@ defmodule Cinder.Next.RowSelectionTest do
 
     # Not on the page shown, or not one `selectable` accepts: from a forged event
     test "any other id is ignored" do
-      assert RowSelection.toggle(picked(["9"]), "9") == picked(["9"])
       assert RowSelection.toggle(all_except([]), "3") == all_except([])
       assert RowSelection.toggle(shown(&jazz?/1), "1") == shown(&jazz?/1)
+    end
+
+    # A pick stays when `selectable` changes to exclude it, so it can always be
+    # unticked; removing one is harmless, even from a forged event
+    test "a picked id is cleared, even one that can't be picked now" do
+      assert RowSelection.toggle(picked(["1"], shown(&jazz?/1)), "1") == shown(&jazz?/1)
+      assert RowSelection.toggle(picked(["9"]), "9") == picked([])
     end
   end
 

@@ -53,7 +53,8 @@ defmodule Cinder.Next do
 
   attr :selectable, :any,
     default: false,
-    doc: "Whether records can be selected: `true`, or a function given each record"
+    doc:
+      "Whether records can be selected: `true`, or a function given each record (a record picked stays picked if it changes)"
 
   attr :on_selection_change, :atom,
     doc: "A message to send the LiveView when the selection changes"

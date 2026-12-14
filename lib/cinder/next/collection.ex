@@ -841,7 +841,7 @@ defmodule Cinder.Next.Collection do
       id={"#{@collection_id}-select-#{@id}"}
       aria-label={@label}
       checked={RowSelection.selected?(@selection, @id)}
-      disabled={@id not in @selection.page_ids}
+      disabled={@id not in @selection.page_ids and !RowSelection.selected?(@selection, @id)}
       phx-click="select"
       phx-value-id={@id}
       phx-target={@target}

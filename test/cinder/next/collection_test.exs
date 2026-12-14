@@ -1322,6 +1322,46 @@ defmodule Cinder.Next.CollectionTest do
       unwrap(session, fn view -> view |> element(selector) |> render_click() end)
     end
 
+    # `selectable` decides what can be picked; a pick it later excludes stays (as in
+    # 0.18), so its box stays enabled for unticking
+    test "a record picked before the parent's `selectable` excludes it stays, and can be unticked",
+         %{conn: conn} do
+      path =
+        Fixture.register(
+          fn assigns ->
+            ~H"""
+            <Cinder.Next.collection
+              id="albums"
+              query={Ash.Query.sort(Music.Album, :title)}
+              selectable={assigns[:selectable] || true}
+              on_selection_change={:picked}
+            >
+              <:field :let={album} name="title">{album.title}</:field>
+            </Cinder.Next.collection>
+            """
+          end,
+          forward_to: self()
+        )
+
+      abbey = "#albums-select-#{album_id("Abbey")}"
+
+      conn
+      |> visit(path)
+      |> click_box(abbey)
+      |> unwrap(fn view ->
+        Fixture.run(view, &assign(&1, :selectable, fn album -> album.title != "Abbey" end))
+        render(view)
+      end)
+      |> assert_has("#{abbey}[checked]")
+      |> refute_has("#{abbey}[disabled]")
+      |> click_box(abbey)
+      |> refute_has("#{abbey}[checked]")
+      |> assert_has("#{abbey}[disabled]")
+
+      assert_receive {:picked, %{selected_count: 1}}
+      assert_receive {:picked, %{selected_count: 0}}
+    end
+
     # The parent hears of changes only when the test does: without a `handle_info`
     # clause for the message, the fixture crashes, as a real parent would
     defp selectable(selectable, opts \\ []) do
