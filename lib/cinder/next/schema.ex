@@ -30,11 +30,12 @@ defmodule Cinder.Next.Schema do
       doc: "More options for the read, as `Ash.read/2` takes them."
     ],
     layout: [
-      type: {:custom, __MODULE__, :one_of, [[:table, :grid, :list]]},
-      default: :table,
+      type: {:custom, __MODULE__, :layouts, []},
+      default: [:table],
       doc:
         "How the records show: a `:table` of the fields' columns, " <>
-          "or a `:grid` or `:list` of each record's `<:item>`."
+          "or a `:grid` or `:list` of each record's `<:item>`. " <>
+          "A list of them can be switched between, starting on the first."
     ],
     sort: [
       type:
@@ -239,6 +240,28 @@ defmodule Cinder.Next.Schema do
     case Enum.find(choices, &(&1 == value or Atom.to_string(&1) == value)) do
       nil -> {:error, "expected one of #{inspect(choices)}, got: #{inspect(value)}"}
       choice -> {:ok, choice}
+    end
+  end
+
+  @layouts [:table, :grid, :list]
+
+  @doc """
+  A Spark custom type for `layout`: one layout or a list, each as an atom or its
+  string, always given back as a list.
+  """
+  def layouts(value) do
+    layouts = Enum.map(List.wrap(value), &one_of(&1, @layouts))
+
+    cond do
+      layouts == [] or Enum.any?(layouts, &match?({:error, _}, &1)) ->
+        {:error,
+         "expected one of #{inspect(@layouts)}, or a list of them, got: #{inspect(value)}"}
+
+      Enum.uniq(layouts) != layouts ->
+        {:error, "expected each layout once, got: #{inspect(value)}"}
+
+      true ->
+        {:ok, Enum.map(layouts, fn {:ok, layout} -> layout end)}
     end
   end
 

@@ -29,7 +29,9 @@ defmodule Cinder.Next do
     doc: "More options for the read, as `Ash.read/2` takes them"
 
   attr :layout, :any,
-    doc: "How the records show: `:table` (the default), or `:grid` or `:list`, of each `<:item>`"
+    doc:
+      "How the records show: `:table` (the default), or `:grid` or `:list`, of each `<:item>`. " <>
+        "A list of them, such as `[:table, :grid]`, can be switched between, starting on the first."
 
   attr :sort, :list,
     default: [],

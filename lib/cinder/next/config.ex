@@ -14,7 +14,8 @@ defmodule Cinder.Next.Config do
   alias Cinder.Params
   alias Cinder.UrlManager
 
-  # `layout` is how the records show: `:table`, `:grid` or `:list`.
+  # `layouts` are how the records can show (`:table`, `:grid` or `:list`), to switch
+  # between when there are several, and `layout` the first, the one shown to start.
   # The actor, tenant and scope are kept as given: Ash applies its own precedence.
   # `sort` is the mode, the label of a layout without headings, the default (the
   # sort the collection starts with), and the choices such a layout offers.
@@ -44,6 +45,7 @@ defmodule Cinder.Next.Config do
     :initial_load,
     selectable: false,
     layout: :table,
+    layouts: [:table],
     columns: [],
     fields: [],
     filters: [],
@@ -110,7 +112,8 @@ defmodule Cinder.Next.Config do
       scope: options[:scope],
       query_opts: options[:query_opts] || [],
       selectable: options[:selectable],
-      layout: options[:layout],
+      layout: hd(options[:layout]),
+      layouts: options[:layout],
       initial_load: options[:initial_load],
       primary_key: primary_key!(source, options),
       on_selection_change: options[:on_selection_change],
@@ -462,37 +465,56 @@ defmodule Cinder.Next.Config do
     }
   end
 
-  # Which fields are columns, and which are loaded to be shown. The collection has a
-  # table when any field has content and isn't `column={false}`, and only then are
-  # fields columns. With a table, a field without content must say it isn't one, so
-  # a forgotten inner block is an error rather than a missing column. With an
-  # `<:item>`, every field is loaded, as the item may show any of them.
+  # Which fields are columns, and which are loaded to be shown, from the layouts. A
+  # table's fields are columns: one without content must say it isn't, so a
+  # forgotten inner block is an error rather than a missing column. Without a table,
+  # content would never show. A grid or a list shows the `<:item>`, which may show
+  # any field, so every one is loaded; an `<:item>` with neither would never show.
   defp shown!(declared, options, item?) do
     collection = ~s(<Cinder.Next.collection id="#{options[:id]}">)
-    layout = options[:layout]
-    table? = Enum.any?(declared, &(&1.column? and &1.content?))
-
-    if table? or layout == :table do
-      Enum.each(declared, &content!/1)
-    end
+    layouts = options[:layout]
+    attr = layout_attr(layouts)
+    table? = :table in layouts
+    cards? = Enum.any?(layouts, &(&1 != :table))
 
     cond do
-      layout != :table and !item? ->
-        raise ArgumentError,
-              "#{collection}: layout={#{inspect(layout)}} shows each record's <:item>, so needs one"
+      cards? and !item? ->
+        raise ArgumentError, "#{collection}: #{attr} shows each record's <:item>, so needs one"
 
-      layout == :table and !table? ->
+      item? and !cards? ->
         raise ArgumentError,
-              "#{collection}: a table needs a column: give a <:field> content, " <>
-                "or show each record's <:item> with layout={:grid}"
+              "#{collection}: #{attr} has no grid or list to show each record's <:item> in: " <>
+                "list one too, as in layout={[:table, :grid]}"
+
+      table? ->
+        Enum.each(declared, &content!/1)
+
+        if !Enum.any?(declared, &(&1.column? and &1.content?)) do
+          raise ArgumentError,
+                "#{collection}: a table needs a column: give a <:field> content, " <>
+                  "or show each record's <:item> with layout={:grid}"
+        end
 
       true ->
-        Enum.map(declared, fn declared ->
-          column? = table? and declared.column?
-          Map.merge(declared, %{column?: column?, load?: column? or item?})
-        end)
+        Enum.each(declared, &no_content!(&1, attr))
     end
+
+    Enum.map(declared, fn declared ->
+      column? = table? and declared.column?
+      Map.merge(declared, %{column?: column?, load?: column? or item?})
+    end)
   end
+
+  # As the developer wrote it, unless as strings
+  defp layout_attr([layout]), do: "layout={#{inspect(layout)}}"
+  defp layout_attr(layouts), do: "layout={#{inspect(layouts)}}"
+
+  defp no_content!(%{content?: true, field: name}, attr) do
+    raise ArgumentError,
+          ~s(<:field name="#{name}"> has content, but only a table shows it, and #{attr} has none)
+  end
+
+  defp no_content!(_declared, _attr), do: :ok
 
   defp content!(%{column?: true, content?: false, field: name}) do
     raise ArgumentError,
