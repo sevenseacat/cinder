@@ -166,13 +166,11 @@ defmodule Cinder.Next.RowSelection do
   the read action reads, so new values clear it, as a new action would: a bulk
   action then only reaches records selected under the arguments it runs with. The
   filters and search decide what all matching is, so new ones end that; ids picked
-  stay, as a filter hides a record without unselecting it. Either way, how many
-  match is unknown until the new query's page, so all matching isn't offered
-  meanwhile (it would count the old query's).
+  stay, as a filter hides a record without unselecting it.
   """
   def for_query(selection, %Query{} = old, %Query{} = new) do
     cond do
-      old.arguments != new.arguments -> uncounted(clear(selection))
+      old.arguments != new.arguments -> clear(selection)
       {old.filters, old.search} == {new.filters, new.search} -> selection
       true -> new_matching(selection)
     end
@@ -180,13 +178,10 @@ defmodule Cinder.Next.RowSelection do
 
   @doc """
   The selection when what matches changes (a new search or filter, or new fields to
-  search or filter applied ones by): all matching ends, and isn't offered until the
-  new query's page; ids picked stay.
+  search or filter applied ones by): all matching ends; ids picked stay.
   """
-  def new_matching(%__MODULE__{mode: :ids} = selection), do: uncounted(selection)
-  def new_matching(selection), do: uncounted(clear(selection))
-
-  defp uncounted(selection), do: %{selection | total: nil}
+  def new_matching(%__MODULE__{mode: :ids} = selection), do: selection
+  def new_matching(selection), do: clear(selection)
 
   @doc "Whether what's selected differs, ignoring the page shown."
   def changed?(old, new), do: {old.mode, old.ids} != {new.mode, new.ids}

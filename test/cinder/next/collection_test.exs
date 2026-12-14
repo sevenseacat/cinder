@@ -731,6 +731,34 @@ defmodule Cinder.Next.CollectionTest do
       assert has_element?(view, "#albums-bulk-count", "2 selected")
     end
 
+    # Whatever happens meanwhile: here a parent render that needs no read of its own
+    test "while a read runs, a parent render doesn't bring the offer back", %{conn: conn} do
+      more_albums()
+      {:ok, view, _html} = live(conn, all_matching())
+      render_async(view)
+      search = &render_change(with_target(view, "#albums"), "filter", %{"search" => &1})
+
+      search.("e")
+      render_async(view)
+      render_click(with_target(view, "#albums"), "select_page", %{})
+      assert_receive {:picked, %{selected_count: 2}}
+
+      pause_read(view)
+      search.("")
+      assert_receive {:reading, read}
+
+      Fixture.run(view, &assign(&1, :title_label, "Name"))
+      assert has_element?(view, "#albums th", "Name")
+      refute render(view) =~ "matching"
+
+      select_all_matching(view)
+      assert has_element?(view, "#albums-bulk-count", "2 selected")
+      refute_receive {:picked, _payload}
+
+      send(read, :continue)
+      assert render_async(view) =~ "Select all 5 matching"
+    end
+
     # A new actor, tenant, source... may read different records, so the old ones
     # aren't shown under it, as they are while a sort is read
     test "while a read for a new actor runs, the old rows aren't shown", %{conn: conn} do

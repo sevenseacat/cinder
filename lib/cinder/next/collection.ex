@@ -286,8 +286,12 @@ defmodule Cinder.Next.Collection do
   end
 
   def handle_event("select_all_matching", _params, socket) do
-    selection = RowSelection.select_all_matching(socket.assigns.selection)
-    {:noreply, change_selection(socket, selection)}
+    if all_matching_offer(socket.assigns.read, socket.assigns.selection) do
+      selection = RowSelection.select_all_matching(socket.assigns.selection)
+      {:noreply, change_selection(socket, selection)}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_event("clear_selection", _params, socket) do
@@ -333,6 +337,12 @@ defmodule Cinder.Next.Collection do
   def handle_async(:read, {:ok, result}, socket), do: {:noreply, read_done(socket, result)}
   def handle_async(:read, exit, socket), do: {:noreply, read_done(socket, exit)}
   def handle_async(:bulk_action, result, socket), do: {:noreply, bulk_action_done(socket, result)}
+
+  # While a read runs, the page shown, and how many matched, may be an older
+  # query's, whatever started the read, so all matching isn't offered until it lands
+  defp all_matching_offer(read, selection) do
+    if !ReadState.loading?(read), do: RowSelection.all_matching_offer(selection)
+  end
 
   ## Bulk actions
 
@@ -603,7 +613,7 @@ defmodule Cinder.Next.Collection do
         bulk_actions={@config.bulk_actions}
         count={RowSelection.count(@selection)}
         everything?={RowSelection.everything?(@selection)}
-        matching={RowSelection.all_matching_offer(@selection)}
+        matching={all_matching_offer(@read, @selection)}
         bulk_action={@bulk_action}
         confirm_component={@config.bulk_action_confirm || (&bulk_action_confirm/1)}
         target={@myself}
