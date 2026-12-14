@@ -125,8 +125,8 @@ defmodule Cinder.Next do
   slot :error, doc: "Shown when a read fails, given `retry`, a JS command to read again"
 
   @doc """
-  Shows an Ash resource's records in a table, for the user to sort, filter, search and
-  page through.
+  Shows an Ash resource's records in a table, a grid or a list, for the user to sort,
+  filter, search and page through.
 
   ```heex
   <Cinder.Next.collection id="albums" resource={MyApp.Album} actor={@current_user}>
@@ -154,8 +154,46 @@ defmodule Cinder.Next do
   relationships (`artist.name`) or embedded resources (`details__label`), and Cinder
   loads it. Its column's heading is its `label`, or the humanised name ("Artist > Name"),
   and its cells are its content, given each record with `:let`. A field with
-  `column={false}` has no column and needs no content, but can still be filtered or
-  searched. Each field is declared once.
+  `column={false}` has no column, so no content, but can still be filtered or searched.
+  Each field is declared once. Without a table (see Layouts), no field has content.
+
+  ## Layouts
+
+  ```heex
+  <Cinder.Next.collection id="albums" resource={MyApp.Album} layout={:grid}>
+    <:field name="title" sort filter />
+    <:field name="artist.name" />
+    <:item :let={album}>
+      <h3>{album.title}</h3>
+      <p>{album.artist.name}</p>
+    </:item>
+  </Cinder.Next.collection>
+  ```
+
+  `layout` is `:table` by default, or `:grid` or `:list`, which show each record's
+  `<:item>`. A grid and a list are the same list of items until they're styled. Their
+  fields only declare what can be sorted, filtered and searched, and every field is
+  loaded, as the `<:item>` can show any of them. With no headings to click, they sort
+  from a select (see Sorting), and with `selectable`, each item has a checkbox, with
+  one above the items for the page.
+
+  ```heex
+  <Cinder.Next.collection id="albums" resource={MyApp.Album} layout={[:table, :grid]}>
+    <:field :let={album} name="title" sort filter>{album.title}</:field>
+    <:field :let={album} name="artist.name">{album.artist.name}</:field>
+    <:item :let={album}>
+      <h3>{album.title}</h3>
+      <p>{album.artist.name}</p>
+    </:item>
+  </Cinder.Next.collection>
+  ```
+
+  A list of layouts can be switched between, with a button each, starting on the first.
+  The sort, filters, page and selection stay as they are, and nothing is read again.
+
+  `layout` decides what's needed: with a table, each field has content or is
+  `column={false}`, and without one, a field with content is an error, as it would
+  never show. An `<:item>` needs a grid or a list, and a grid or a list needs one.
 
   ## Sorting
 
@@ -306,7 +344,7 @@ defmodule Cinder.Next do
   ```
 
   With `use Cinder.UrlSync` and `url_state={@url_state}`, the sort, filters, search,
-  argument values, page and page size are kept in the URL, so they can be bookmarked and shared,
+  argument values, page, page size and layout are kept in the URL, so they can be bookmarked and shared,
   and back and forward work. The app's own params are kept. For now, only one
   collection on a page can be kept in the URL.
 
@@ -348,8 +386,9 @@ defmodule Cinder.Next do
   >
   ```
 
-  With `selectable`, each row gets a checkbox, and the heading's selects the page. A
-  function says which records can be. Records are told apart by their primary key,
+  With `selectable`, each row gets a checkbox, and the heading's selects the page (in a
+  grid or a list, each item's, and one above the items). A function says which records
+  can be. Records are told apart by their primary key,
   which must be a single attribute. The selection stays through paging, sorting,
   filtering and search, so it can include records that aren't shown. A new argument
   value clears it, as it changes what's read.
