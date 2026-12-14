@@ -86,6 +86,18 @@ defmodule Cinder.Next.Config do
   end
 
   @doc """
+  Whether the same search and filter values match the same records under both: the
+  same fields searched, each filtered the same way.
+  """
+  def same_matching?(%__MODULE__{} = old, %__MODULE__{} = new), do: matching(old) == matching(new)
+
+  defp matching(config) do
+    for field <- config.fields, field.searchable? or field.filter != nil, into: %{} do
+      {field.name, {field.searchable?, field.filter}}
+    end
+  end
+
+  @doc """
   The collection's URL params for its layout, besides the engine's: `layout`, when
   there are layouts to switch between.
   """

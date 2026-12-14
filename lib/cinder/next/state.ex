@@ -58,6 +58,9 @@ defmodule Cinder.Next.State do
     end
   end
 
+  @doc "Whether a filter or the search is applied (arguments aren't filtering)."
+  def filtered?(%Query{} = query), do: query.filters != %{} or query.search != ""
+
   @doc """
   What the user has applied, for the `<:empty>` slot: whether a filter or the search
   is, the search, and the filters' and arguments' values (as each filter type gives
@@ -68,7 +71,7 @@ defmodule Cinder.Next.State do
     names = Map.new(config.arguments, &{&1.param, &1.name})
 
     %{
-      filtered?: query.filters != %{} or query.search != "",
+      filtered?: filtered?(query),
       search: query.search,
       filters: Map.new(query.filters, fn {field, filter} -> {field, filter.value} end),
       arguments:

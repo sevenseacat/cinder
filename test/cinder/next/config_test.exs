@@ -700,6 +700,42 @@ defmodule Cinder.Next.ConfigTest do
     end
   end
 
+  # On a rebuild, with the same search and filter values: whether they still match
+  # the same records, for all matching
+  describe "same_matching?/2" do
+    test "which fields are searched, and how each is filtered, count" do
+      old = build([field("title", search: true), field("genre", filter: true)])
+
+      for fields <- [
+            [field("title", search: true), field("genre", filter: true, search: true)],
+            [field("title"), field("genre", filter: true)],
+            [field("title", search: true), field("genre", filter: [type: :text])],
+            [field("title", search: true), field("genre")]
+          ] do
+        refute Config.same_matching?(old, build(fields)), inspect(fields)
+      end
+    end
+
+    test "the order they're declared in doesn't" do
+      old = build([field("title", search: true), field("genre", filter: true)])
+      new = build([field("genre", filter: true), field("title", search: true)])
+      assert Config.same_matching?(old, new)
+    end
+
+    test "labels, sorting and other fields don't" do
+      old = build([field("title", search: true), field("genre", filter: true)])
+
+      new =
+        build([
+          field("title", search: true, label: "Name", sort: true),
+          field("genre", filter: true),
+          field("release_date")
+        ])
+
+      assert Config.same_matching?(old, new)
+    end
+  end
+
   describe "pagination" do
     defp pagination(source, pagination) do
       build([field("title")], id: "albums", query: source, pagination: pagination).pagination

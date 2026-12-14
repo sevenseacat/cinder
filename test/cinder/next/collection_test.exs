@@ -2148,8 +2148,11 @@ defmodule Cinder.Next.CollectionTest do
             on_selection_change={:picked}
             on_bulk_action_result={:done}
           >
-            <:field :let={album} name="title" sort search>{album.title}</:field>
+            <:field :let={album} name="title" label={assigns[:title_label]} sort search>
+              {album.title}
+            </:field>
             <:field name="genre" filter column={false} />
+            <:field :if={assigns[:artist_search]} name="artist.name" search column={false} />
             <:bulk_action action={:destroy} label="Delete" confirm="Delete {count} albums?" />
             <:bulk_action name="remove" action={:destroy} />
           </Cinder.Next.collection>
@@ -2192,6 +2195,29 @@ defmodule Cinder.Next.CollectionTest do
                       }}
 
       assert none == MapSet.new()
+    end
+
+    # The same search text matches more once another field is searched, so "all
+    # matching" no longer means what the user chose
+    test "ends when the parent changes which fields a search applied looks in, not their labels",
+         %{conn: conn} do
+      more_albums()
+      {:ok, view, _html} = live(conn, all_matching())
+
+      render_change(with_target(view, "#albums"), "filter", %{"search" => "e"})
+      render_click(with_target(view, "#albums"), "select_page", %{})
+      assert_receive {:picked, %{selected_count: 2}}
+      select_all_matching(view)
+      assert has_element?(view, "#albums-bulk-count", "All 3 selected")
+      assert_receive {:picked, %{all_matching?: true}}
+
+      Fixture.run(view, &assign(&1, :title_label, "Name"))
+      assert has_element?(view, "#albums-bulk-count", "All 3 selected")
+      refute_receive {:picked, _payload}
+
+      Fixture.run(view, &assign(&1, :artist_search, true))
+      refute render(view) =~ "All 3 selected"
+      assert_receive {:picked, %{all_matching?: false, selected_count: 0}}
     end
 
     # The confirm and the result count what's selected, and the action leaves out the

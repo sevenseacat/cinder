@@ -147,9 +147,18 @@ defmodule Cinder.Next.Collection do
 
   # A rebuild after mount (see `RowSelection.carry_over/4`). A new collection has
   # nothing selected.
-  defp selection(%{config: old, selection: selection}, config) do
+  defp selection(%{config: old, selection: selection, state: state}, config) do
     same_records? = Config.same_records?(old, config)
-    RowSelection.carry_over(selection, config.selectable, config.primary_key, same_records?)
+
+    selection =
+      RowSelection.carry_over(selection, config.selectable, config.primary_key, same_records?)
+
+    # The same search or filter values can match differently under new fields
+    if State.filtered?(state.query) and !Config.same_matching?(old, config) do
+      RowSelection.new_matching(selection)
+    else
+      selection
+    end
   end
 
   defp selection(_assigns, config), do: RowSelection.new(config.selectable, config.primary_key)

@@ -174,10 +174,17 @@ defmodule Cinder.Next.RowSelection do
     cond do
       old.arguments != new.arguments -> uncounted(clear(selection))
       {old.filters, old.search} == {new.filters, new.search} -> selection
-      selection.mode == :ids -> uncounted(selection)
-      true -> uncounted(clear(selection))
+      true -> new_matching(selection)
     end
   end
+
+  @doc """
+  The selection when what matches changes (a new search or filter, or new fields to
+  search or filter applied ones by): all matching ends, and isn't offered until the
+  new query's page; ids picked stay.
+  """
+  def new_matching(%__MODULE__{mode: :ids} = selection), do: uncounted(selection)
+  def new_matching(selection), do: uncounted(clear(selection))
 
   defp uncounted(selection), do: %{selection | total: nil}
 
