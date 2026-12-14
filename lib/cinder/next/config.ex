@@ -473,7 +473,7 @@ defmodule Cinder.Next.Config do
       true ->
         Enum.map(declared, fn declared ->
           column? = table? and declared.column?
-          Map.merge(declared, %{column?: column?, shown?: column? or item?})
+          Map.merge(declared, %{column?: column?, load?: column? or item?})
         end)
     end
   end
@@ -514,7 +514,7 @@ defmodule Cinder.Next.Config do
   defp field!(source, declared) do
     field = %Engine.Field{
       name: declared.field,
-      column?: declared.shown?,
+      load?: declared.load?,
       sortable?: declared.sort != nil,
       searchable?: declared.search?,
       filter: declared.filter && Map.delete(declared.filter, :label)

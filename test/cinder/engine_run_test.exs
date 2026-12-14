@@ -229,7 +229,7 @@ defmodule Cinder.EngineRunTest do
 
   describe "authorisation and read options" do
     defp viewers(opts) do
-      {:ok, field} = Engine.field(Music.Album, %Field{name: "viewer", column?: true})
+      {:ok, field} = Engine.field(Music.Album, %Field{name: "viewer", load?: true})
       {:ok, page} = Engine.run(Music.Album, [field], %Query{}, opts)
       page.records |> Enum.map(& &1.viewer) |> Enum.uniq()
     end
@@ -263,7 +263,7 @@ defmodule Cinder.EngineRunTest do
       fields(%{
         "title" => %{searchable?: true},
         "artist.name" => %{searchable?: true},
-        "price" => %{column?: true}
+        "price" => %{load?: true}
       })
 
     assert titles(run(%{search: "Blue"}, [search_fn: search_fn], fields)) == ["Blue"]
@@ -273,8 +273,8 @@ defmodule Cinder.EngineRunTest do
   test "loads what the columns need, and only the columns" do
     fields =
       fields(%{
-        "title" => %{column?: true},
-        "title_lower" => %{column?: true},
+        "title" => %{load?: true},
+        "title_lower" => %{load?: true},
         "artist.name" => %{filter: %{}}
       })
 
@@ -284,14 +284,14 @@ defmodule Cinder.EngineRunTest do
   end
 
   test "a column's loads go with the query_opts ones" do
-    fields = fields(%{"title_lower" => %{column?: true}})
+    fields = fields(%{"title_lower" => %{load?: true}})
     [album | _] = run(%{}, [query_opts: [load: [:artist]]], fields).records
     assert album.title_lower == String.downcase(album.title)
     assert album.artist.name == "Run Artist"
   end
 
   test "a column's loads go with the source query's own, merging on a relationship" do
-    fields = fields(%{"artist.album_count" => %{column?: true}})
+    fields = fields(%{"artist.album_count" => %{load?: true}})
     source = Ash.Query.load(Music.Album, :title_lower)
 
     {:ok, page} =
@@ -304,7 +304,7 @@ defmodule Cinder.EngineRunTest do
   end
 
   test "a relationship loaded with a query keeps it, from query_opts or the source query" do
-    fields = fields(%{"artist.album_count" => %{column?: true}})
+    fields = fields(%{"artist.album_count" => %{load?: true}})
     artist = Ash.Query.load(Music.Artist, :name_lower)
 
     for {source, opts} <- [

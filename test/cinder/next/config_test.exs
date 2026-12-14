@@ -438,7 +438,7 @@ defmodule Cinder.Next.ConfigTest do
 
     assert Enum.map(config.columns, & &1.field) == ["title"]
 
-    assert [%{name: "title", column?: true}, %{name: "genre", column?: false, load: nil}] =
+    assert [%{name: "title", load?: true}, %{name: "genre", load?: false, load: nil}] =
              config.fields
 
     assert [%{column: %{field: "genre", label: "Genre"}, module: Cinder.Filters.Select}] =

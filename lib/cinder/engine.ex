@@ -59,7 +59,7 @@ defmodule Cinder.Engine do
     with {:ok, resolved} <- resolve(Ash.Query.new(source).resource, name),
          :ok <- queryable(resolved, uses),
          {:ok, filter} <- filter(resolved, field.filter) do
-      load = if field.column?, do: Cinder.Field.load(resolved)
+      load = if field.load?, do: Cinder.Field.load(resolved)
       path = Enum.map(resolved.relationships, &to_string/1) ++ [to_string(resolved.name)]
       {:ok, %{field | filter: filter, load: load, path: path ++ resolved.embedded_path}}
     else

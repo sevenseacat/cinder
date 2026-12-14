@@ -14,8 +14,9 @@ defmodule Cinder.Engine.Field do
   #     options
   #   * `sortable?` and `searchable?` - what the developer allowed, so what input
   #     from outside the template (the URL, a search term) is checked against
-  #   * `column?` - whether it's a column, so can be shown (hidden or not)
-  #   * `load` - filled in: what showing it as a column needs loaded, for
+  #   * `load?` - whether to load it, for the shell to show (as a column, hidden
+  #     or not, or in an item)
+  #   * `load` - filled in, when `load?`: what it needs loaded, for
   #     `Ash.Query.load/2`, or `nil`
   #   * `path` - filled in: the names leading to it, its own last (`["artist",
   #     "name"]`), however the name is written, for the shell to label it from
@@ -27,13 +28,13 @@ defmodule Cinder.Engine.Field do
           filter: filter() | %{optional(:type) => atom(), optional(:options) => keyword()} | nil,
           sortable?: boolean(),
           searchable?: boolean(),
-          column?: boolean(),
+          load?: boolean(),
           load: term(),
           path: [String.t()] | nil
         }
 
   @enforce_keys [:name]
-  defstruct [:name, :filter, :load, :path, sortable?: false, searchable?: false, column?: false]
+  defstruct [:name, :filter, :load, :path, sortable?: false, searchable?: false, load?: false]
 
   # The column map the engine's internals (`QueryBuilder`, `FilterManager`,
   # `UrlManager`), filter types and a custom `search_fn` read, with every key set.
