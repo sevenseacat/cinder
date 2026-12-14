@@ -33,7 +33,7 @@ defmodule Cinder.Next do
 
   attr :sort, :list,
     default: [],
-    doc: "How the collection sorts: `[mode: :additive | :exclusive]`"
+    doc: "How the collection sorts: `[mode: :additive | :exclusive, label: ...]`"
 
   attr :search, :list,
     default: [],
@@ -172,6 +172,10 @@ defmodule Cinder.Next do
 
   By default (`mode: :additive`), the column clicked last is the main sort, and the
   ones clicked before it break ties. With `mode: :exclusive`, it's the only sort.
+
+  A grid or a list has no headings, so it sorts from a "Sort by" select instead, of
+  each direction in each sortable field's `cycle`. Choosing one replaces the sort, in
+  either mode. `label` names the select.
 
   ## Filters
 

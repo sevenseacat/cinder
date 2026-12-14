@@ -14,7 +14,7 @@ defmodule CinderDevWeb.Next.GridLive do
       current_path={@current_path}
       query_params={@query_params}
     >
-      <Layouts.parity not_yet={["Sort buttons", "`grid_columns`", "Themes"]} />
+      <Layouts.parity not_yet={["`grid_columns`", "Themes"]} />
       <Cinder.Next.collection
         id="albums-grid"
         resource={Music.Album}

@@ -1412,6 +1412,41 @@ defmodule Cinder.Next.CollectionTest do
       page = %{picked | selected_ids: MapSet.new([blue, album_id("Abbey")]), selected_count: 2}
       assert_receive {:picked, ^page}
     end
+
+    defp sorted_grid(query) do
+      Fixture.register(fn assigns ->
+        assigns = assign(assigns, :query, query)
+
+        ~H"""
+        <Cinder.Next.collection id="albums" query={@query} layout={:grid}>
+          <:field name="title" sort />
+          <:field name="genre" />
+          <:item :let={album}>{album.title}</:item>
+        </Cinder.Next.collection>
+        """
+      end)
+    end
+
+    test "sorts by a choice from its sortable fields, with nothing chosen until it's sorted",
+         %{conn: conn} do
+      conn
+      |> visit(sorted_grid(Ash.Query.new(Music.Album)))
+      |> assert_has("#albums-sort option", count: 3)
+      |> assert_has("#albums-sort option[selected][disabled]", text: "")
+      |> select("Sort by", option: "Title, descending")
+      |> assert_has("#albums li:first-child", text: "Blue")
+      |> assert_has("#albums-sort option[selected]", text: "Title, descending")
+      |> refute_has("#albums-sort option[disabled]")
+      |> select("Sort by", option: "Title, ascending")
+      |> assert_has("#albums li:first-child", text: "Abbey")
+    end
+
+    test "shows the sort it starts with as chosen", %{conn: conn} do
+      conn
+      |> visit(sorted_grid(Ash.Query.sort(Music.Album, title: :desc)))
+      |> assert_has("#albums li:first-child", text: "Blue")
+      |> assert_has("#albums-sort option[selected]", text: "Title, descending")
+    end
   end
 
   describe "bulk actions" do

@@ -44,6 +44,10 @@ defmodule Cinder.Next.Schema do
              type: {:in, [:additive, :exclusive]},
              default: :additive,
              doc: "Whether a column clicked adds to the sort (`:additive`) or replaces it."
+           ],
+           label: [
+             type: :string,
+             doc: "The sort's label in a grid or list (default: \"Sort by\")."
            ]
          ]},
       default: [],

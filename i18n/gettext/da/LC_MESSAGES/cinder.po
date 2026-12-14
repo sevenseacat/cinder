@@ -183,3 +183,18 @@ msgstr "Prøv igen"
 #, elixir-autogen, elixir-format
 msgid "Select item"
 msgstr "Vælg element"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "%{label}, ascending"
+msgstr "%{label}, stigende"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "%{label}, descending"
+msgstr "%{label}, faldende"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Sort by"
+msgstr "Sortér efter"

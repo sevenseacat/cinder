@@ -180,3 +180,18 @@ msgstr "Réessayer"
 #, elixir-autogen, elixir-format
 msgid "Select item"
 msgstr "Sélectionner l'élément"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "%{label}, ascending"
+msgstr "%{label}, croissant"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "%{label}, descending"
+msgstr "%{label}, décroissant"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Sort by"
+msgstr "Trier par"

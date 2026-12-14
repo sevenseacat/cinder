@@ -180,3 +180,18 @@ msgstr "Tentar novamente"
 #, elixir-autogen, elixir-format
 msgid "Select item"
 msgstr "Selecionar item"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "%{label}, ascending"
+msgstr "%{label}, crescente"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "%{label}, descending"
+msgstr "%{label}, decrescente"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Sort by"
+msgstr "Ordenar por"

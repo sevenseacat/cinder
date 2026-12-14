@@ -303,4 +303,36 @@ defmodule Cinder.Next.StateTest do
       end
     end
   end
+
+  describe "choose_sort/3" do
+    defp sort_config do
+      config([
+        field("title", sort: true),
+        field("genre"),
+        field("release_date", sort: [cycle: [:desc, :asc]])
+      ])
+    end
+
+    test "a choice replaces the whole sort, on the first page" do
+      query = %{@query | sort: [{"title", :asc}, {"release_date", :desc}]}
+
+      assert State.choose_sort(query, "release_date", sort_config()) ==
+               {:ok, %{query | sort: [{"release_date", :asc}], page: 1}}
+
+      keyset = %{query | page: 1, cursor: {:after, "abc"}}
+
+      assert State.choose_sort(keyset, "-title", sort_config()) ==
+               {:ok, %{keyset | sort: [{"title", :desc}], cursor: nil}}
+    end
+
+    # From a tampered event (a field that isn't sortable, a direction its cycle
+    # doesn't have), or the sort already chosen
+    test "a choice that isn't offered, or is the sort already, changes nothing" do
+      query = %{@query | sort: [{"title", :desc}]}
+
+      for value <- ["genre", "++release_date", "title:asc", "", "-title"] do
+        assert State.choose_sort(query, value, sort_config()) == :ignore
+      end
+    end
+  end
 end

@@ -248,6 +248,51 @@ defmodule Cinder.Next.ConfigTest do
       config = build([field("title", sort: [cycle: [:asc, :desc]])], id: "albums", query: query)
       assert config.sort.default == [{"title", :desc}]
     end
+
+    test "the choices without headings: each sortable field's directions, in order, without nil" do
+      config =
+        build([
+          field("title", sort: true),
+          field("price"),
+          field("release_date", label: "Released", sort: [cycle: [:desc_nils_last, nil, :asc]]),
+          field("artist.name", sort: true, column: false, inner_block: nil)
+        ])
+
+      assert config.sort.choices == [
+               %{value: "title", field: "title", direction: :asc, label: "Title"},
+               %{value: "-title", field: "title", direction: :desc, label: "Title"},
+               %{
+                 value: "--release_date",
+                 field: "release_date",
+                 direction: :desc_nils_last,
+                 label: "Released"
+               },
+               %{
+                 value: "release_date",
+                 field: "release_date",
+                 direction: :asc,
+                 label: "Released"
+               },
+               %{
+                 value: "artist.name",
+                 field: "artist.name",
+                 direction: :asc,
+                 label: "Artist > Name"
+               },
+               %{
+                 value: "-artist.name",
+                 field: "artist.name",
+                 direction: :desc,
+                 label: "Artist > Name"
+               }
+             ]
+    end
+
+    test "the choices' label is the collection's own, if given" do
+      assert build([field("title", sort: true)]).sort.label == nil
+      options = [id: "albums", resource: Music.Album, sort: [label: "Order by"]]
+      assert build([field("title", sort: true)], options).sort.label == "Order by"
+    end
   end
 
   describe "filtering" do

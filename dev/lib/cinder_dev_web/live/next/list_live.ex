@@ -14,7 +14,7 @@ defmodule CinderDevWeb.Next.ListLive do
       current_path={@current_path}
       query_params={@query_params}
     >
-      <Layouts.parity not_yet={["Sort buttons", "Themes"]} />
+      <Layouts.parity not_yet={["Themes"]} />
       <Cinder.Next.collection
         id="albums-list"
         resource={Music.Album}

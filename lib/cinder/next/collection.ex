@@ -213,6 +213,16 @@ defmodule Cinder.Next.Collection do
     end
   end
 
+  # Which sorts can be chosen without headings, and what one does, are `State`'s
+  def handle_event("choose_sort", %{"sort" => value}, socket) do
+    %{config: config, state: state} = socket.assigns
+
+    case State.choose_sort(state.query, value, config) do
+      {:ok, query} -> {:noreply, request(socket, %{state | query: query})}
+      :ignore -> {:noreply, socket}
+    end
+  end
+
   # Keyset pages go from the cursors of the page shown, kept on the server
   def handle_event(direction, _params, socket) when direction in ["next_page", "previous_page"] do
     %{config: config, page: page, state: state} = socket.assigns
@@ -584,6 +594,14 @@ defmodule Cinder.Next.Collection do
         </tbody>
       </table>
       <%!-- A grid and a list are the same list of items, until theming lays them out --%>
+      <.sort_choice
+        :if={@config.layout != :table and @config.sort.choices != []}
+        id={"#{@id}-sort"}
+        label={@config.sort.label}
+        choices={@config.sort.choices}
+        sort={@state.query.sort}
+        target={@myself}
+      />
       <label :if={@config.layout != :table and @config.selectable != false}>
         <.page_box selection={@selection} aria_label={nil} target={@myself} />
         {dgettext("cinder", "Select all on this page")}
@@ -812,6 +830,38 @@ defmodule Cinder.Next.Collection do
     """
   end
 
+  # The choice shown is the sort's first field and direction. When that isn't a
+  # choice (unsorted, or a direction from the query the cycle doesn't have), a blank
+  # is shown, so the select doesn't claim a sort that isn't applied.
+  defp sort_choice(assigns) do
+    first = List.first(assigns.sort)
+    chosen = Enum.find_value(assigns.choices, &({&1.field, &1.direction} == first && &1.value))
+    assigns = assign(assigns, :chosen, chosen)
+
+    ~H"""
+    <form id={@id} phx-change="choose_sort" phx-target={@target}>
+      <label>
+        {@label || dgettext("cinder", "Sort by")}
+        <select name="sort">
+          <option :if={!@chosen} value="" selected disabled></option>
+          <option :for={choice <- @choices} value={choice.value} selected={choice.value == @chosen}>
+            {choice_label(choice)}
+          </option>
+        </select>
+      </label>
+    </form>
+    """
+  end
+
+  # The field's label is the app's, translated by the app if it gives one
+  defp choice_label(%{label: label, direction: direction}) do
+    if ascending?(direction) do
+      dgettext("cinder", "%{label}, ascending", label: label)
+    else
+      dgettext("cinder", "%{label}, descending", label: label)
+    end
+  end
+
   # An offset page (numbered) says which page to go to; a keyset one only which way
   defp page_click(%{page: nil}, direction), do: ["phx-click": "#{direction}_page"]
   defp page_click(%{page: page}, :previous), do: ["phx-click": "page", "phx-value-page": page - 1]
@@ -829,11 +879,12 @@ defmodule Cinder.Next.Collection do
 
   defp direction(sort, field) do
     case List.keyfind(sort, field, 0) do
-      {^field, direction} when direction in [:asc, :asc_nils_first, :asc_nils_last] -> :asc
-      {^field, _descending} -> :desc
+      {^field, direction} -> if ascending?(direction), do: :asc, else: :desc
       nil -> nil
     end
   end
+
+  defp ascending?(direction), do: direction in [:asc, :asc_nils_first, :asc_nils_last]
 
   defp aria_sort(:asc), do: "ascending"
   defp aria_sort(:desc), do: "descending"

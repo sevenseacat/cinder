@@ -111,6 +111,22 @@ defmodule Cinder.Next.State do
   end
 
   @doc """
+  The query after choosing a sort in a layout without headings (one of the config's
+  choices, by its value), on the first page. It replaces the whole sort. One that
+  isn't offered (from a tampered event), or is the sort already, is ignored.
+  """
+  def choose_sort(query, value, %Config{} = config) do
+    with %{field: field, direction: direction} <-
+           Enum.find(config.sort.choices, &(&1.value == value)),
+         sort = [{field, direction}],
+         true <- sort != query.sort do
+      {:ok, first_page(%{query | sort: sort})}
+    else
+      _ignored -> :ignore
+    end
+  end
+
+  @doc """
   The state when the declarations change from `old` to `config`. The user's sort,
   filters, argument values, search and page size carry over, minus what's no longer
   declared or offered, though a sort or a page size the user hadn't changed from the

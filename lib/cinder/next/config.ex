@@ -12,10 +12,12 @@ defmodule Cinder.Next.Config do
   alias Cinder.Engine
   alias Cinder.Next.Schema
   alias Cinder.Params
+  alias Cinder.UrlManager
 
   # `layout` is how the records show: `:table`, `:grid` or `:list`.
   # The actor, tenant and scope are kept as given: Ash applies its own precedence.
-  # `sort` is the mode, and the default: the sort the collection starts with.
+  # `sort` is the mode, the label of a layout without headings, the default (the
+  # sort the collection starts with), and the choices such a layout offers.
   # `filters` are the filter controls: the column map their type renders from (with
   # the column's label), and the type's module.
   # `search` is the search box's options, or `nil` when no field is searchable.
@@ -51,7 +53,7 @@ defmodule Cinder.Next.Config do
     query_opts: [],
     search: nil,
     pagination: nil,
-    sort: %{mode: :additive, default: []}
+    sort: %{mode: :additive, label: nil, default: [], choices: []}
   ]
 
   @doc """
@@ -118,7 +120,9 @@ defmodule Cinder.Next.Config do
       bulk_actions: bulk_actions!(source, bulk_action_slots, options),
       sort: %{
         mode: options[:sort][:mode] || :additive,
-        default: default_sort(source, fields, columns)
+        label: options[:sort][:label],
+        default: default_sort(source, fields, columns),
+        choices: sort_choices(declared)
       }
     }
   end
@@ -422,6 +426,18 @@ defmodule Cinder.Next.Config do
           do: {field, hd(cycle)}
 
     Enum.uniq_by(from_query ++ always_sorted, &elem(&1, 0))
+  end
+
+  # What a layout without headings offers to sort by: each direction in each sortable
+  # field's cycle, `column={false}` ones included. Choosing another is how to stop
+  # sorting by one, so `nil` isn't offered. Each value is written as in the URL.
+  defp sort_choices(declared) do
+    for %{sort: %{cycle: cycle}, field: field, label: label} <- declared,
+        direction <- cycle,
+        direction != nil do
+      value = UrlManager.encode_sort([{field, direction}])
+      %{value: value, field: field, direction: direction, label: label}
+    end
   end
 
   defp source!(nil, nil), do: raise(ArgumentError, "a collection needs a `resource` or a `query`")
