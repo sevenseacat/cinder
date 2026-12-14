@@ -100,6 +100,7 @@ defmodule Cinder.Next.Collection do
       |> assign(
         declarations: declarations,
         config: config,
+        page: page(old, config),
         bulk_action: BulkActionState.carry_over(old.bulk_action, config.bulk_actions)
       )
       |> change_selection(selection(old, config))
@@ -152,6 +153,15 @@ defmodule Cinder.Next.Collection do
   end
 
   defp selection(_assigns, config), do: RowSelection.new(config.selectable, config.primary_key)
+
+  # Records read for another source, actor, tenant... aren't shown under the new one
+  # while its read runs (they could be another tenant's, or not fit its slots), as
+  # the old rows are while a sort is read
+  defp page(%{config: old, page: page}, config) do
+    if Config.same_records?(old, config), do: page, else: %Engine.Page{}
+  end
+
+  defp page(%{page: page}, _config), do: page
 
   # A function declared inline (a bulk action's, or `selectable`) closes over the
   # parent's assigns, so it's new whenever they change. The new one is kept, but

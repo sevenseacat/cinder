@@ -156,17 +156,25 @@ defmodule Cinder.Next.RowSelectionTest do
 
   # Arguments decide what's read, and the filters and search what all matching is.
   # Ids picked stay through a filter, which hides a record without unselecting it.
+  # How many match is unknown until the new query's read, so all matching isn't
+  # offered meanwhile; sorting and paging don't change it.
   test "for_query/3 clears what a new query makes stale" do
     old = %Query{}
     jazz = %{"genre" => %{type: :select, value: "jazz", operator: :equals}}
+    uncounted = %{shown() | total: nil}
 
-    assert RowSelection.for_query(picked(["1"]), old, %{old | arguments: jazz}) == shown()
-    assert RowSelection.for_query(picked(["1"]), old, %{old | filters: jazz}) == picked(["1"])
-    assert RowSelection.for_query(all_except([]), old, %{old | filters: jazz}) == shown()
-    assert RowSelection.for_query(all_except([]), old, %{old | search: "b"}) == shown()
+    assert RowSelection.for_query(picked(["1"]), old, %{old | arguments: jazz}) == uncounted
+    assert RowSelection.for_query(all_except([]), old, %{old | filters: jazz}) == uncounted
+    assert RowSelection.for_query(all_except([]), old, %{old | search: "b"}) == uncounted
+
+    filtered = RowSelection.for_query(picked(["1", "2"]), old, %{old | filters: jazz})
+    assert filtered == picked(["1", "2"], uncounted)
+    assert RowSelection.all_matching_offer(picked(["1", "2"])) == 10
+    assert RowSelection.all_matching_offer(filtered) == nil
 
     sorted_and_paged = %{old | sort: [{"title", :asc}], page: 2, page_size: 10}
     assert RowSelection.for_query(all_except([]), old, sorted_and_paged) == all_except([])
+    assert RowSelection.for_query(picked(["1"]), old, sorted_and_paged) == picked(["1"])
   end
 
   test "changed?/2 compares what's picked, not the page" do

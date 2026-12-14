@@ -576,6 +576,23 @@ defmodule Cinder.Next.CollectionTest do
 
     defp page_html(conn, path), do: conn |> get(path) |> html_response(200)
 
+    # The view's next read waits once it reaches Ash, so what's shown meanwhile can't
+    # race its result. It sends `{:reading, pid}`; send the pid `:continue` to finish.
+    defp pause_read(view) do
+      test_pid = self()
+      allow(Ash, test_pid, view.pid)
+
+      expect(Ash, :read, fn query, opts ->
+        send(test_pid, {:reading, self()})
+
+        receive do
+          :continue -> call_original(Ash, :read, [query, opts])
+        after
+          5_000 -> raise "the test didn't let the read finish"
+        end
+      end)
+    end
+
     test "the page's HTML says it's loading, with no rows, and they arrive once it's connected",
          %{conn: conn} do
       path = loading()
@@ -647,19 +664,7 @@ defmodule Cinder.Next.CollectionTest do
     test "while a read is in flight, the rows shown stay, marked busy", %{conn: conn} do
       {:ok, view, _html} = live(conn, loading())
       render_async(view)
-
-      test_pid = self()
-      allow(Ash, test_pid, view.pid)
-
-      expect(Ash, :read, fn query, opts ->
-        send(test_pid, {:reading, self()})
-
-        receive do
-          :continue -> call_original(Ash, :read, [query, opts])
-        after
-          5_000 -> raise "the test didn't let the read finish"
-        end
-      end)
+      pause_read(view)
 
       view |> element("#albums th button", "Title") |> render_click()
       assert_receive {:reading, read}
@@ -681,19 +686,7 @@ defmodule Cinder.Next.CollectionTest do
          %{conn: conn} do
       {:ok, view, _html} = live(conn, synced(size: 1))
       render_async(view)
-
-      test_pid = self()
-      allow(Ash, test_pid, view.pid)
-
-      expect(Ash, :read, fn query, opts ->
-        send(test_pid, {:reading, self()})
-
-        receive do
-          :continue -> call_original(Ash, :read, [query, opts])
-        after
-          5_000 -> raise "the test didn't let the read finish"
-        end
-      end)
+      pause_read(view)
 
       view |> element("#albums nav button", "Next page") |> render_click()
       assert_receive {:reading, read}
@@ -709,24 +702,122 @@ defmodule Cinder.Next.CollectionTest do
       assert html =~ "Page 2 of 2"
     end
 
+    # How many match is the old search's until the new one's read lands, so offering
+    # "all N matching" meanwhile would select a different N
+    test "while a new search is read, all matching isn't offered, nor selectable",
+         %{conn: conn} do
+      more_albums()
+      {:ok, view, _html} = live(conn, all_matching())
+      render_async(view)
+      search = &render_change(with_target(view, "#albums"), "filter", %{"search" => &1})
+
+      search.("e")
+      render_async(view)
+      render_click(with_target(view, "#albums"), "select_page", %{})
+      assert render(view) =~ "Select all 3 matching"
+      assert_receive {:picked, %{selected_count: 2}}
+
+      pause_read(view)
+      search.("")
+      assert_receive {:reading, read}
+      refute render(view) =~ "matching"
+
+      select_all_matching(view)
+      assert has_element?(view, "#albums-bulk-count", "2 selected")
+      refute_receive {:picked, _payload}
+
+      send(read, :continue)
+      assert render_async(view) =~ "Select all 5 matching"
+      assert has_element?(view, "#albums-bulk-count", "2 selected")
+    end
+
+    # A new actor, tenant, source... may read different records, so the old ones
+    # aren't shown under it, as they are while a sort is read
+    test "while a read for a new actor runs, the old rows aren't shown", %{conn: conn} do
+      path =
+        Fixture.register(fn assigns ->
+          ~H"""
+          <Cinder.Next.collection
+            id="albums"
+            query={Ash.Query.sort(Music.Album, :title)}
+            actor={assigns[:actor]}
+          >
+            <:field :let={album} name="title">{album.title}</:field>
+          </Cinder.Next.collection>
+          """
+        end)
+
+      {:ok, view, _html} = live(conn, path)
+      assert render_async(view) =~ "Abbey"
+
+      pause_read(view)
+      Fixture.run(view, &assign(&1, :actor, %{id: "someone else"}))
+      assert_receive {:reading, read}
+      html = render(view)
+      refute html =~ "Abbey"
+      assert html =~ "Loading..."
+
+      send(read, :continue)
+      assert render_async(view) =~ "Abbey"
+    end
+
+    # The old records would reach slots written for the new source
+    test "while a read for a new source runs, its slots aren't given the old records",
+         %{conn: conn} do
+      path =
+        Fixture.register(fn assigns ->
+          assigns = assign(assigns, resource: assigns[:resource] || Music.Album)
+
+          ~H"""
+          <Cinder.Next.collection id="albums" resource={@resource}>
+            <:field :if={@resource == Music.Album} :let={album} name="title">
+              {album.title}
+            </:field>
+            <:field :if={@resource == Music.Artist} :let={artist} name="name">
+              {artist.name}
+            </:field>
+          </Cinder.Next.collection>
+          """
+        end)
+
+      {:ok, view, _html} = live(conn, path)
+      assert render_async(view) =~ "Abbey"
+
+      pause_read(view)
+      Fixture.run(view, &assign(&1, :resource, Music.Artist))
+      assert_receive {:reading, read}
+      refute render(view) =~ "Abbey"
+
+      send(read, :continue)
+      assert render_async(view) =~ "Next Artist"
+    end
+
+    # Switching reads nothing, so it neither starts a read nor stops the one running
+    test "switching layout while a read runs keeps it, and its records arrive in the new one",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, switching())
+      render_async(view)
+
+      pause_read(view)
+      view |> element("#albums th button", "Title") |> render_click()
+      assert_receive {:reading, read}
+      view |> element("#albums-layout button", "Grid") |> render_click()
+      html = render(view)
+      assert html =~ ~s(aria-busy="true")
+      assert html =~ ~r/Abbey card.*Blue card/s
+
+      send(read, :continue)
+      html = render_async(view)
+      refute html =~ "aria-busy"
+      assert html =~ ~r/Blue card.*Abbey card/s
+    end
+
     # A read still running when it's no longer wanted is superseded, whatever replaces it
     test "a required argument cleared while its read runs shows nothing from that read",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, by_genre(type: :text))
       render_async(view)
-
-      test_pid = self()
-      allow(Ash, test_pid, view.pid)
-
-      expect(Ash, :read, fn query, opts ->
-        send(test_pid, {:reading, self()})
-
-        receive do
-          :continue -> call_original(Ash, :read, [query, opts])
-        after
-          5_000 -> raise "the test didn't let the read finish"
-        end
-      end)
+      pause_read(view)
 
       filter = fn genre ->
         view
@@ -1483,7 +1574,7 @@ defmodule Cinder.Next.CollectionTest do
           layout={@layouts}
           url_state={if(@synced?, do: @url_state)}
         >
-          <:field :let={album} name="title">{album.title}</:field>
+          <:field :let={album} name="title" sort>{album.title}</:field>
           <:item :let={album}>{album.title} card</:item>
         </Cinder.Next.collection>
         """
