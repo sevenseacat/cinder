@@ -494,10 +494,16 @@ defmodule Cinder.Next.ConfigTest do
     config =
       build([
         field("title", sort: [cycle: [:asc, :desc]]),
-        field("price", sort: [cycle: [:desc, :asc]], column: false)
+        field("price", sort: [cycle: [:desc, :asc]], column: false, inner_block: nil)
       ])
 
     assert config.sort.default == [{"title", :asc}]
+  end
+
+  test "a field with `column={false}` and content is an error, as it would never show" do
+    assert_raise ArgumentError,
+                 ~s(<:field name="genre" column={false}> has content, but no column to show it in),
+                 fn -> build([field("title"), field("genre", column: false)]) end
   end
 
   test "a second <:field> for a name is an error" do

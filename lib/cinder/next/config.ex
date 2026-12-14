@@ -467,9 +467,10 @@ defmodule Cinder.Next.Config do
 
   # Which fields are columns, and which are loaded to be shown, from the layouts. A
   # table's fields are columns: one without content must say it isn't, so a
-  # forgotten inner block is an error rather than a missing column. Without a table,
-  # content would never show. A grid or a list shows the `<:item>`, which may show
-  # any field, so every one is loaded; an `<:item>` with neither would never show.
+  # forgotten inner block is an error rather than a missing column. Content outside a
+  # column (without a table, or `column={false}`) would never show, so it's an error
+  # too. A grid or a list shows the `<:item>`, which may show any field, so every one
+  # is loaded; an `<:item>` with neither would never show.
   defp shown!(declared, options, item?) do
     collection = ~s(<Cinder.Next.collection id="#{options[:id]}">)
     layouts = options[:layout]
@@ -520,6 +521,11 @@ defmodule Cinder.Next.Config do
     raise ArgumentError,
           ~s(<:field name="#{name}"> needs content, such as ) <>
             ~s(<:field :let={record} name="#{name}">{record.#{name}}</:field>)
+  end
+
+  defp content!(%{column?: false, content?: true, field: name}) do
+    raise ArgumentError,
+          ~s(<:field name="#{name}" column={false}> has content, but no column to show it in)
   end
 
   defp content!(_declared), do: :ok
