@@ -1,6 +1,6 @@
 defmodule CinderDevWeb.Next.GridLive do
   @moduledoc """
-  The Grid page in the new shell (`Cinder.Next`), as a table until it has layouts.
+  The Grid page in the new shell (`Cinder.Next`).
   """
   use CinderDevWeb, :live_view
   use Cinder.UrlSync
@@ -14,16 +14,22 @@ defmodule CinderDevWeb.Next.GridLive do
       current_path={@current_path}
       query_params={@query_params}
     >
-      <Layouts.parity not_yet={[
-        "`layout={:grid}` and `grid_columns`",
-        "An `<:item>` slot for each record",
-        "Themes"
-      ]} />
-      <Cinder.Next.collection id="albums-grid" resource={Music.Album} url_state={@url_state}>
-        <:field :let={album} name="title" filter sort>{album.title}</:field>
-        <:field :let={album} name="artist.name" label="Artist">{album.artist.name}</:field>
-        <:field :let={album} name="genre" filter>{album.genre}</:field>
-        <:field :let={album} name="price" sort>${Decimal.to_string(album.price)}</:field>
+      <Layouts.parity not_yet={["Sort buttons", "`grid_columns`", "Themes"]} />
+      <Cinder.Next.collection
+        id="albums-grid"
+        resource={Music.Album}
+        layout={:grid}
+        url_state={@url_state}
+      >
+        <:field name="title" filter sort />
+        <:field name="artist.name" />
+        <:field name="genre" filter />
+        <:field name="price" sort />
+        <:item :let={album}>
+          <h3>{album.title}</h3>
+          <p>{album.artist.name}, {album.genre}</p>
+          <p>${Decimal.to_string(album.price)}</p>
+        </:item>
       </Cinder.Next.collection>
     </Layouts.app>
     """

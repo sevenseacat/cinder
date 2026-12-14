@@ -28,6 +28,9 @@ defmodule Cinder.Next do
     default: [],
     doc: "More options for the read, as `Ash.read/2` takes them"
 
+  attr :layout, :any,
+    doc: "How the records show: `:table` (the default), or `:grid` or `:list`, of each `<:item>`"
+
   attr :sort, :list,
     default: [],
     doc: "How the collection sorts: `[mode: :additive | :exclusive]`"
@@ -108,6 +111,8 @@ defmodule Cinder.Next do
     attr :action_opts, :list,
       doc: "More options for the action: Ash's bulk update or destroy options, or the function's"
   end
+
+  slot :item, doc: "Each record, in a grid or a list, given the record"
 
   slot :empty,
     doc:
@@ -456,11 +461,20 @@ defmodule Cinder.Next do
       module={Cinder.Next.Collection}
       id={@id}
       options={
-        assigns_to_attributes(assigns, [:field, :argument, :bulk_action, :empty, :loading, :error])
+        assigns_to_attributes(assigns, [
+          :field,
+          :argument,
+          :bulk_action,
+          :item,
+          :empty,
+          :loading,
+          :error
+        ])
       }
       fields={@field}
       arguments={@argument}
       bulk_actions={@bulk_action}
+      item_slot={@item}
       empty_slot={@empty}
       loading_slot={@loading}
       error_slot={@error}

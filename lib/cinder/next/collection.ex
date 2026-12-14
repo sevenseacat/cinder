@@ -44,7 +44,8 @@ defmodule Cinder.Next.Collection do
         assigns.options,
         assigns.fields,
         assigns.arguments,
-        assigns.bulk_actions
+        assigns.bulk_actions,
+        assigns.item_slot != []
       )
 
     columns = Enum.reject(assigns.fields, &(&1[:column] == false))
@@ -57,6 +58,7 @@ defmodule Cinder.Next.Collection do
       assign(socket,
         id: assigns.id,
         columns: columns,
+        item_slot: assigns.item_slot,
         empty_slot: assigns.empty_slot,
         loading_slot: assigns.loading_slot,
         error_slot: assigns.error_slot,
@@ -83,7 +85,13 @@ defmodule Cinder.Next.Collection do
     old = socket.assigns
 
     config =
-      Config.build(assigns.options, assigns.fields, assigns.arguments, assigns.bulk_actions)
+      Config.build(
+        assigns.options,
+        assigns.fields,
+        assigns.arguments,
+        assigns.bulk_actions,
+        assigns.item_slot != []
+      )
 
     state = state(old, config, new_url_params)
 
@@ -531,17 +539,14 @@ defmodule Cinder.Next.Collection do
         confirm_component={@config.bulk_action_confirm || (&bulk_action_confirm/1)}
         target={@myself}
       />
-      <table aria-busy={ReadState.loading?(@read) && "true"}>
+      <table :if={@config.layout == :table} aria-busy={ReadState.loading?(@read) && "true"}>
         <thead>
           <tr>
             <th :if={@config.selectable != false}>
-              <input
-                type="checkbox"
-                aria-label={dgettext("cinder", "Select all on this page")}
-                checked={RowSelection.page_selected?(@selection)}
-                disabled={MapSet.size(@selection.page_ids) == 0}
-                phx-click="select_page"
-                phx-target={@myself}
+              <.page_box
+                selection={@selection}
+                aria_label={dgettext("cinder", "Select all on this page")}
+                target={@myself}
               />
             </th>
             <th
@@ -569,6 +574,7 @@ defmodule Cinder.Next.Collection do
               <.row_box
                 id={RowSelection.id(@selection, record)}
                 collection_id={@id}
+                label={dgettext("cinder", "Select row")}
                 selection={@selection}
                 target={@myself}
               />
@@ -577,6 +583,24 @@ defmodule Cinder.Next.Collection do
           </tr>
         </tbody>
       </table>
+      <%!-- A grid and a list are the same list of items, until theming lays them out --%>
+      <label :if={@config.layout != :table and @config.selectable != false}>
+        <.page_box selection={@selection} aria_label={nil} target={@myself} />
+        {dgettext("cinder", "Select all on this page")}
+      </label>
+      <ul :if={@config.layout != :table} aria-busy={ReadState.loading?(@read) && "true"}>
+        <li :for={record <- @page.records}>
+          <.row_box
+            :if={@config.selectable != false}
+            id={RowSelection.id(@selection, record)}
+            collection_id={@id}
+            label={dgettext("cinder", "Select item")}
+            selection={@selection}
+            target={@myself}
+          />
+          {render_slot(@item_slot, record)}
+        </li>
+      </ul>
       <div :if={ReadState.loaded?(@read) and @page.records == []}>
         <%= if @empty_slot != [] do %>
           {render_slot(@empty_slot, @applied)}
@@ -727,12 +751,27 @@ defmodule Cinder.Next.Collection do
     """
   end
 
+  # A table's is in its heading, labelled by `aria_label`; a grid's or list's has a
+  # visible label around it
+  defp page_box(assigns) do
+    ~H"""
+    <input
+      type="checkbox"
+      aria-label={@aria_label}
+      checked={RowSelection.page_selected?(@selection)}
+      disabled={MapSet.size(@selection.page_ids) == 0}
+      phx-click="select_page"
+      phx-target={@target}
+    />
+    """
+  end
+
   defp row_box(assigns) do
     ~H"""
     <input
       type="checkbox"
       id={"#{@collection_id}-select-#{@id}"}
-      aria-label={dgettext("cinder", "Select row")}
+      aria-label={@label}
       checked={RowSelection.selected?(@selection, @id)}
       disabled={@id not in @selection.page_ids}
       phx-click="select"

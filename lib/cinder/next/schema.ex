@@ -29,6 +29,13 @@ defmodule Cinder.Next.Schema do
       type: {:keyword_list, Cinder.Engine.read_opts()},
       doc: "More options for the read, as `Ash.read/2` takes them."
     ],
+    layout: [
+      type: {:custom, __MODULE__, :one_of, [[:table, :grid, :list]]},
+      default: :table,
+      doc:
+        "How the records show: a `:table` of the fields' columns, " <>
+          "or a `:grid` or `:list` of each record's `<:item>`."
+    ],
     sort: [
       type:
         {:keyword_list,

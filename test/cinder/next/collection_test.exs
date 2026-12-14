@@ -1351,6 +1351,69 @@ defmodule Cinder.Next.CollectionTest do
     end
   end
 
+  describe "grid and list layouts" do
+    defp with_layout(layout, opts \\ []) do
+      Fixture.register(
+        fn assigns ->
+          assigns = assign(assigns, :layout, layout)
+
+          ~H"""
+          <Cinder.Next.collection
+            id="albums"
+            query={Ash.Query.sort(Music.Album, :title)}
+            layout={@layout}
+            selectable
+            on_selection_change={:picked}
+          >
+            <:field name="title" filter />
+            <:field name="artist.name" />
+            <:item :let={album}>{album.title} by {album.artist.name}</:item>
+          </Cinder.Next.collection>
+          """
+        end,
+        Keyword.put_new(opts, :forward_to, self())
+      )
+    end
+
+    test "a grid shows each record's <:item>, with no table", %{conn: conn} do
+      conn
+      |> visit(with_layout(:grid))
+      |> refute_has("#albums table")
+      |> assert_has("#albums ul li", count: 2)
+      |> assert_has("#albums li", text: "Abbey by Next Artist")
+      |> assert_has("#albums li", text: "Blue by Next Artist")
+    end
+
+    test "each item's box selects it, and the labelled box above selects the page",
+         %{conn: conn} do
+      blue = album_id("Blue")
+
+      session =
+        conn
+        |> visit(with_layout(:grid))
+        |> assert_has("#albums li input[type=checkbox][aria-label='Select item']", count: 2)
+        |> click_box("#albums-select-#{blue}")
+        |> assert_has("#albums-select-#{blue}[checked]")
+
+      picked = %{
+        selected_ids: MapSet.new([blue]),
+        selected_count: 1,
+        all_matching?: false,
+        excluded_ids: MapSet.new(),
+        component_id: "albums"
+      }
+
+      assert_receive {:picked, ^picked}
+
+      session
+      |> check("Select all on this page")
+      |> assert_has("#albums li input[checked]", count: 2)
+
+      page = %{picked | selected_ids: MapSet.new([blue, album_id("Abbey")]), selected_count: 2}
+      assert_receive {:picked, ^page}
+    end
+  end
+
   describe "bulk actions" do
     # A page each, to select records on more than one
     defp with_bulk_actions(opts \\ []) do

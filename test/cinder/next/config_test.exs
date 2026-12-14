@@ -22,9 +22,10 @@ defmodule Cinder.Next.ConfigTest do
          fields,
          options \\ [id: "albums", resource: Music.Album],
          arguments \\ [],
-         bulk_actions \\ []
+         bulk_actions \\ [],
+         item? \\ false
        ) do
-    Config.build(options, fields, arguments, bulk_actions)
+    Config.build(options, fields, arguments, bulk_actions, item?)
   end
 
   test "each column has a label, the humanised field unless one's given" do
@@ -463,6 +464,79 @@ defmodule Cinder.Next.ConfigTest do
   test "a field the resource doesn't have is an error" do
     assert_raise ArgumentError, ~s("nope" is not a field of Music.Album), fn ->
       build([field("nope")])
+    end
+  end
+
+  describe "layouts" do
+    defp layout(layout), do: [id: "albums", resource: Music.Album, layout: layout]
+
+    # With an `<:item>`
+    defp build_with_item(fields, options), do: build(fields, options, [], [], true)
+
+    test "a table by default, or a grid or a list, given as an atom or a string" do
+      assert build([field("title")]).layout == :table
+      assert build_with_item([field("title")], layout(:grid)).layout == :grid
+      assert build_with_item([field("title")], layout("list")).layout == :list
+    end
+
+    test "a layout that isn't one is an error" do
+      assert_raise ArgumentError,
+                   ~s(<Cinder.Next.collection id="albums">: invalid value for :layout option: ) <>
+                     "expected one of [:table, :grid, :list], got: :cards",
+                   fn ->
+                     build_with_item([field("title")], layout(:cards))
+                   end
+    end
+
+    test "a grid or a list without an <:item> is an error" do
+      assert_raise ArgumentError,
+                   ~s(<Cinder.Next.collection id="albums">: layout={:grid} shows each ) <>
+                     "record's <:item>, so needs one",
+                   fn -> build([field("title", inner_block: nil)], layout(:grid)) end
+    end
+
+    test "a table with no column is an error" do
+      assert_raise ArgumentError,
+                   ~s(<Cinder.Next.collection id="albums">: a table needs a column: give a ) <>
+                     "<:field> content, or show each record's <:item> with layout={:grid}",
+                   fn -> build([field("title", column: false, inner_block: nil)]) end
+    end
+
+    test "without a table, fields need no content, and aren't columns, but are loaded for the <:item>" do
+      config =
+        build_with_item(
+          [
+            field("title", inner_block: nil),
+            field("artist.name", filter: true, inner_block: nil)
+          ],
+          layout(:grid)
+        )
+
+      assert config.columns == []
+      assert [%{name: "title"}, %{name: "artist.name", load: {:artist, []}}] = config.fields
+    end
+
+    test "with a table, a field without content still needs `column={false}`" do
+      assert_raise ArgumentError,
+                   ~s(<:field name="genre"> needs content, such as <:field :let={record} name="genre">{record.genre}</:field>),
+                   fn ->
+                     build_with_item(
+                       [field("title"), field("genre", inner_block: nil)],
+                       layout(:grid)
+                     )
+                   end
+    end
+
+    test "with an <:item>, a field that isn't a column is still loaded, for the <:item>" do
+      config =
+        build_with_item(
+          [field("title"), field("artist.name", column: false, inner_block: nil)],
+          id: "albums",
+          resource: Music.Album
+        )
+
+      assert Enum.map(config.columns, & &1.field) == ["title"]
+      assert [%{name: "title"}, %{name: "artist.name", load: {:artist, []}}] = config.fields
     end
   end
 

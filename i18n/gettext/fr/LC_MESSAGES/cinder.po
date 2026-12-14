@@ -175,3 +175,8 @@ msgstr[1] "Sélectionner les %{count} résultats"
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Réessayer"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Select item"
+msgstr "Sélectionner l'élément"

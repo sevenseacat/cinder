@@ -13,6 +13,7 @@ defmodule Cinder.Next.Config do
   alias Cinder.Next.Schema
   alias Cinder.Params
 
+  # `layout` is how the records show: `:table`, `:grid` or `:list`.
   # The actor, tenant and scope are kept as given: Ash applies its own precedence.
   # `sort` is the mode, and the default: the sort the collection starts with.
   # `filters` are the filter controls: the column map their type renders from (with
@@ -40,6 +41,7 @@ defmodule Cinder.Next.Config do
     :translate_error,
     :initial_load,
     selectable: false,
+    layout: :table,
     columns: [],
     fields: [],
     filters: [],
@@ -54,12 +56,15 @@ defmodule Cinder.Next.Config do
 
   @doc """
   The parts of the declarations that decide the config. A `<:field>`'s inner block
-  closes over the parent's assigns, so it's new on every render, and is left out,
-  as is `url_state`, which is the user's state rather than the config.
+  closes over the parent's assigns, so it's new on every render, and is left out
+  (only whether there is one counts), as is the `<:item>`, and `url_state`, which is
+  the user's state rather than the config.
   """
-  def declarations(options, field_slots, argument_slots, bulk_action_slots) do
-    {Keyword.delete(options, :url_state), Enum.map(field_slots, &Map.drop(&1, [:inner_block])),
-     argument_slots, bulk_action_slots}
+  def declarations(options, field_slots, argument_slots, bulk_action_slots, item?) do
+    fields =
+      Enum.map(field_slots, &Map.update(&1, :inner_block, nil, fn block -> block != nil end))
+
+    {Keyword.delete(options, :url_state), fields, argument_slots, bulk_action_slots, item?}
   end
 
   @doc """
@@ -76,13 +81,13 @@ defmodule Cinder.Next.Config do
       old.pagination[:mode] == new.pagination[:mode]
   end
 
-  def build(options, field_slots, argument_slots, bulk_action_slots) do
+  def build(options, field_slots, argument_slots, bulk_action_slots, item?) do
     # The schema fills in the page size, so whether `pagination` was given is asked first
     paginate? = options[:pagination] not in [nil, []]
     options = options |> with_app_defaults() |> Schema.validate_collection!()
     source = source!(options[:resource], options[:query])
     action = action!(source, options)
-    declared = field_slots |> Enum.map(&declare!/1) |> once_each!()
+    declared = field_slots |> Enum.map(&declare!/1) |> once_each!() |> shown!(options, item?)
     fields = Enum.map(declared, &field!(source, &1))
     declared = Enum.zip_with(declared, fields, &labelled/2)
     columns = Enum.filter(declared, & &1.column?)
@@ -103,6 +108,7 @@ defmodule Cinder.Next.Config do
       scope: options[:scope],
       query_opts: options[:query_opts] || [],
       selectable: options[:selectable],
+      layout: options[:layout],
       initial_load: options[:initial_load],
       primary_key: primary_key!(source, options),
       on_selection_change: options[:on_selection_change],
@@ -426,19 +432,12 @@ defmodule Cinder.Next.Config do
     raise ArgumentError, "give a collection a `resource` or a `query`, not both"
   end
 
-  # A field that isn't a column has no cells, so its inner block is never used
   defp declare!(slot) do
     attributes = Schema.validate_field!(slot)
-    name = attributes[:name]
-
-    if attributes[:column] and !slot[:inner_block] do
-      raise ArgumentError,
-            ~s(<:field name="#{name}"> needs content, such as ) <>
-              ~s(<:field :let={record} name="#{name}">{record.#{name}}</:field>)
-    end
 
     %{
-      field: name,
+      field: attributes[:name],
+      content?: slot[:inner_block] != nil,
       label: attributes[:label],
       column?: attributes[:column],
       sort: declared_sort(attributes[:sort]),
@@ -446,6 +445,46 @@ defmodule Cinder.Next.Config do
       filter: declared_filter(attributes[:filter])
     }
   end
+
+  # Which fields are columns, and which are loaded to be shown. The collection has a
+  # table when any field has content and isn't `column={false}`, and only then are
+  # fields columns. With a table, a field without content must say it isn't one, so
+  # a forgotten inner block is an error rather than a missing column. With an
+  # `<:item>`, every field is loaded, as the item may show any of them.
+  defp shown!(declared, options, item?) do
+    collection = ~s(<Cinder.Next.collection id="#{options[:id]}">)
+    layout = options[:layout]
+    table? = Enum.any?(declared, &(&1.column? and &1.content?))
+
+    if table? or layout == :table do
+      Enum.each(declared, &content!/1)
+    end
+
+    cond do
+      layout != :table and !item? ->
+        raise ArgumentError,
+              "#{collection}: layout={#{inspect(layout)}} shows each record's <:item>, so needs one"
+
+      layout == :table and !table? ->
+        raise ArgumentError,
+              "#{collection}: a table needs a column: give a <:field> content, " <>
+                "or show each record's <:item> with layout={:grid}"
+
+      true ->
+        Enum.map(declared, fn declared ->
+          column? = table? and declared.column?
+          Map.merge(declared, %{column?: column?, shown?: column? or item?})
+        end)
+    end
+  end
+
+  defp content!(%{column?: true, content?: false, field: name}) do
+    raise ArgumentError,
+          ~s(<:field name="#{name}"> needs content, such as ) <>
+            ~s(<:field :let={record} name="#{name}">{record.#{name}}</:field>)
+  end
+
+  defp content!(_declared), do: :ok
 
   defp declared_sort(nil), do: nil
   defp declared_sort(sort), do: %{cycle: sort[:cycle]}
@@ -475,7 +514,7 @@ defmodule Cinder.Next.Config do
   defp field!(source, declared) do
     field = %Engine.Field{
       name: declared.field,
-      column?: declared.column?,
+      column?: declared.shown?,
       sortable?: declared.sort != nil,
       searchable?: declared.search?,
       filter: declared.filter && Map.delete(declared.filter, :label)

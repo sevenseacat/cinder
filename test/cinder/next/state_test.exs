@@ -74,7 +74,7 @@ defmodule Cinder.Next.StateTest do
       arguments =
         for {name, param} <- arguments, do: %{__slot__: :argument, name: name, param: param}
 
-      Config.build(options, fields, arguments, [])
+      Config.build(options, fields, arguments, [], false)
     end
 
     defp fields,
