@@ -209,12 +209,7 @@ defmodule Cinder.BulkActionExecutor do
         Keyword.put(base_opts, :bulk_options, action_opts)
       end
 
-    try do
-      result = action.(query, opts)
-      normalize_result(result)
-    rescue
-      e -> {:error, Exception.message(e)}
-    end
+    normalize_result(action.(query, opts))
   end
 
   defp run_action(_action, _query, _base_opts, _action_opts) do

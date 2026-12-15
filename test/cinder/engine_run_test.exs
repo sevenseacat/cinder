@@ -422,11 +422,73 @@ defmodule Cinder.EngineRunTest do
                        [bulk_options: [return_errors?: false], actor: %{name: "Actor"}]}
     end
 
-    test "a failed action is an error" do
-      assert bulk(fn _query, _opts -> raise "Nope" end, {:ids, ids(["Blue"])}) == {:error, "Nope"}
+    # As a failed read is: a raise is a bug, so it's logged, and an error returned is
+    # expected, for the app to handle
+    test "a failed action is an error, logged only when it raises" do
+      log =
+        capture_log(fn ->
+          assert bulk(fn _query, _opts -> raise "Raised by the action" end, {:ids, ids(["Blue"])}) ==
+                   {:error, "Raised by the action"}
+        end)
 
-      assert bulk(fn _query, _opts -> {:error, :nope} end, {:ids, ids(["Blue"])}) ==
-               {:error, :nope}
+      assert log =~
+               "Cinder couldn't run a bulk action on Music.Album: " <>
+                 "** (RuntimeError) Raised by the action\n"
+
+      assert log =~ "engine_run_test.exs"
+
+      log =
+        capture_log(fn ->
+          assert bulk(
+                   fn _query, _opts -> {:error, :returned_by_the_action} end,
+                   {:ids, ids(["Blue"])}
+                 ) ==
+                   {:error, :returned_by_the_action}
+        end)
+
+      refute log =~ "Cinder couldn't run a bulk action"
+    end
+
+    test "of Ash's errors, only those that look like bugs are logged" do
+      invalid =
+        Ash.Error.Changes.InvalidAttribute.exception(field: :title, message: "invalid title here")
+
+      forbidden = Ash.Error.Forbidden.DomainRequiresActor.exception(domain: Music)
+      unknown = Ash.Error.Unknown.UnknownError.exception(error: "unknown error here")
+      framework = Ash.Error.Framework.AssumptionFailed.exception(message: "framework error here")
+      errors = [invalid, forbidden, unknown, framework]
+
+      stub(Ash, :bulk_update, fn _query, _action, _input, _opts ->
+        %Ash.BulkResult{status: :error, errors: errors, error_count: length(errors)}
+      end)
+
+      log =
+        capture_log(fn ->
+          assert bulk(:remaster, {:ids, ids(["Blue"])}) == {:error, errors}
+        end)
+
+      assert log =~
+               "Cinder couldn't run a bulk action on Music.Album: ** (Ash.Error.Unknown.UnknownError) unknown error here"
+
+      assert log =~
+               "Cinder couldn't run a bulk action on Music.Album: " <>
+                 "** (Ash.Error.Framework.AssumptionFailed) Assumption failed: framework error here"
+
+      refute log =~ "invalid title here"
+      refute log =~ "DomainRequiresActor"
+    end
+
+    test "a partial success logs a repeated bug once and returns every error" do
+      errors = for _ <- 1..3, do: Ash.Error.Unknown.UnknownError.exception(error: "repeated bug")
+      result = %Ash.BulkResult{status: :partial_success, errors: errors, error_count: 3}
+      stub(Ash, :bulk_update, fn _query, _action, _input, _opts -> result end)
+
+      log =
+        capture_log(fn ->
+          assert bulk(:remaster, {:ids, ids(["Blue"])}) == {:partial_success, result}
+        end)
+
+      assert length(Regex.scan(~r/repeated bug/, log)) == 1
     end
   end
 end

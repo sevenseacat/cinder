@@ -182,20 +182,6 @@ defmodule Cinder.BulkActionExecutorTest do
       archived = Enum.filter(records, &(&1.status == "archived"))
       assert length(archived) == 2
     end
-
-    test "handles function that raises", %{ids: ids} do
-      action = fn _query, _opts ->
-        raise "Something went wrong"
-      end
-
-      result =
-        BulkActionExecutor.execute(action,
-          resource: SearchTestResource,
-          ids: ids
-        )
-
-      assert {:error, "Something went wrong"} = result
-    end
   end
 
   describe "action_opts" do

@@ -1838,6 +1838,8 @@ defmodule Cinder.Next.CollectionTest do
       |> assert_has("#albums-bulk-count", text: "1 selected")
     end
 
+    # Its error is an unknown one, which is logged
+    @tag :capture_log
     test "an action that partly fails tells the parent, with the errors", %{conn: conn} do
       error = Ash.Error.Unknown.UnknownError.exception(error: "one record failed")
       partial = %Ash.BulkResult{status: :partial_success, errors: [error], error_count: 1}
