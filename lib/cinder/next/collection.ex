@@ -651,12 +651,12 @@ defmodule Cinder.Next.Collection do
           <tr
             :for={{record, index} <- Enum.with_index(@page.records)}
             :key={Config.item_key(@config, record, index)}
-            data-item-id={@config.primary_key && Config.item_key(@config, record, index)}
+            data-item-id={Config.item_id(@config, record)}
             class={Config.item_class(@config, record)}
           >
             <td :if={@config.selectable != false}>
               <.row_box
-                id={RowSelection.id(@selection, record)}
+                id={Config.item_id(@config, record)}
                 collection_id={@id}
                 label={dgettext("cinder", "Select row")}
                 selection={@selection}
@@ -684,12 +684,12 @@ defmodule Cinder.Next.Collection do
         <li
           :for={{record, index} <- Enum.with_index(@page.records)}
           :key={Config.item_key(@config, record, index)}
-          data-item-id={@config.primary_key && Config.item_key(@config, record, index)}
+          data-item-id={Config.item_id(@config, record)}
           class={Config.item_class(@config, record)}
         >
           <.row_box
             :if={@config.selectable != false}
-            id={RowSelection.id(@selection, record)}
+            id={Config.item_id(@config, record)}
             collection_id={@id}
             label={dgettext("cinder", "Select item")}
             selection={@selection}

@@ -111,11 +111,14 @@ defmodule Cinder.Next.Config do
   primary key of one attribute, its `index` on the page (LiveView's own default, as
   a repeated key raises).
   """
-  def item_key(%__MODULE__{primary_key: nil}, _record, index), do: index
+  def item_key(config, record, index), do: item_id(config, record) || index
 
-  def item_key(%__MODULE__{primary_key: key}, record, _index) do
-    to_string(Map.fetch!(record, key))
-  end
+  @doc """
+  A record's primary key, as a string, or `nil` without a primary key of one
+  attribute. Only from the record, so a row that moves isn't sent again.
+  """
+  def item_id(%__MODULE__{primary_key: nil}, _record), do: nil
+  def item_id(%__MODULE__{primary_key: key}, record), do: to_string(Map.fetch!(record, key))
 
   @doc "A row or item's class, from `item_class`: as given, or the function's for `record`."
   def item_class(%__MODULE__{item_class: class}, record) when is_function(class, 1) do
