@@ -231,6 +231,15 @@ defmodule Cinder.Next.ConfigTest do
                    fn -> build([field("title", sort: [cycle: [:up, :down]])]) end
     end
 
+    # It would never sort, or crash finding its first direction
+    test "a cycle with no direction is an error naming the column" do
+      for cycle <- [[], [nil]] do
+        assert_raise ArgumentError,
+                     ~s(<:field name="title">: a sort cycle needs a direction, got: #{inspect(cycle)}),
+                     fn -> build([field("title", sort: [cycle: cycle])]) end
+      end
+    end
+
     test "a sort mode that isn't one, or is a string, is an error naming the collection" do
       for mode <- [:sideways, "exclusive"] do
         options = [id: "albums", resource: Music.Album, sort: [mode: mode]]

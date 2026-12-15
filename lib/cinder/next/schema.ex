@@ -159,7 +159,7 @@ defmodule Cinder.Next.Schema do
              type: {:list, {:in, [nil | @directions]}},
              default: [nil, :asc, :desc],
              doc:
-               "The directions clicking the heading steps through. Without `nil`, it's always sorted."
+               "The directions clicking the heading steps through, at least one. Without `nil`, it's always sorted."
            ]
          ]},
       doc: "Sort by the field, by clicking its heading: `sort`, or `sort={[cycle: [...]]}`."

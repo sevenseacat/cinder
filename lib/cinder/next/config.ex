@@ -479,7 +479,7 @@ defmodule Cinder.Next.Config do
       content?: slot[:inner_block] != nil,
       label: attributes[:label],
       column?: attributes[:column],
-      sort: declared_sort(attributes[:sort]),
+      sort: declared_sort(attributes[:sort], attributes[:name]),
       search?: attributes[:search],
       filter: declared_filter(attributes[:filter])
     }
@@ -550,8 +550,17 @@ defmodule Cinder.Next.Config do
 
   defp content!(_declared), do: :ok
 
-  defp declared_sort(nil), do: nil
-  defp declared_sort(sort), do: %{cycle: sort[:cycle]}
+  defp declared_sort(nil, _name), do: nil
+
+  # Without a direction it would never sort
+  defp declared_sort(sort, name) do
+    if Enum.all?(sort[:cycle], &is_nil/1) do
+      raise ArgumentError,
+            ~s(<:field name="#{name}">: a sort cycle needs a direction, got: #{inspect(sort[:cycle])})
+    end
+
+    %{cycle: sort[:cycle]}
+  end
 
   # The type is left out when it isn't given, for `Engine.field/2` to infer
   defp declared_filter(nil), do: nil
