@@ -361,8 +361,8 @@ defmodule Cinder.Engine do
     ]
 
     case read(source, options) do
-      {:ok, result} ->
-        {:ok, page(result, query, options[:pagination_mode])}
+      {:ok, {result, built}} ->
+        {:ok, %{page(result, query, options[:pagination_mode]) | query: built}}
 
       {:crashed, exception} ->
         {:error, error(exception, opts[:arguments] || [])}
@@ -377,9 +377,15 @@ defmodule Cinder.Engine do
     end
   end
 
-  # Only the engine knows which failures the user can fix, so it does the logging
+  # Only the engine knows which failures the user can fix, so it does the logging.
+  # The query built is kept, for the page: it's what was read, without paging.
   defp read(source, options) do
-    QueryBuilder.build_and_execute(source, [log?: false] ++ options)
+    options = [log?: false] ++ options
+
+    with {:ok, built} <- QueryBuilder.build_query(source, options),
+         {:ok, result} <- QueryBuilder.execute(built, options) do
+      {:ok, {result, built}}
+    end
   rescue
     exception ->
       Logger.error(read_failed(source) <> Exception.format(:error, exception, __STACKTRACE__))

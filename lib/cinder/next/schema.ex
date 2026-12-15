@@ -123,6 +123,10 @@ defmodule Cinder.Next.Schema do
       type: :atom,
       doc: "A message to send the LiveView when a bulk action has run."
     ],
+    on_query_change: [
+      type: :atom,
+      doc: "A message to send the LiveView with each read's query, without paging."
+    ],
     bulk_action_confirm: [
       type: {:fun, 1},
       doc: "A function component asking the user to confirm a bulk action."

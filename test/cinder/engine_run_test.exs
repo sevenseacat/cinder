@@ -43,6 +43,26 @@ defmodule Cinder.EngineRunTest do
     assert %Page{page: 1, page_size: 25, more?: false, previous?: false} = page
   end
 
+  test "the page has the query it read, which without paging reads every matching record, in order" do
+    page = run(%{search: "l", sort: [{"title", :desc}], page_size: 1})
+    assert titles(page) == ["Cold"]
+    assert page.query |> Ash.read!() |> Enum.map(& &1.title) == ["Cold", "Blue"]
+  end
+
+  # As `Cinder.Next.collection/1`'s docs show for an export
+  test "with an action that must page, the page's query only reads every match streamed" do
+    page = run(%{search: "l", sort: [{"title", :desc}], page_size: 1}, action: :paging_required)
+    assert_raise Ash.Error.Invalid, fn -> Ash.read!(page.query) end
+
+    # A batch a record, so it takes more than one page to read them all
+    streamed =
+      page.query
+      |> Ash.stream!(allow_stream_with: :full_read, batch_size: 1)
+      |> Enum.to_list()
+
+    assert Enum.map(streamed, & &1.title) == ["Cold", "Blue"]
+  end
+
   test "a field's tiebreakers order what its sort leaves tied, in its direction" do
     generate(album(title: "Dawn", price: Decimal.new("12.00")))
     fields = fields(%{"price" => %{sortable?: true, then: ["title"]}})

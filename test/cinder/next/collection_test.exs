@@ -362,6 +362,38 @@ defmodule Cinder.Next.CollectionTest do
       |> titles(["Cold", "Dark"])
     end
 
+    test "on_query_change sends each read's query, without paging, and its count",
+         %{conn: conn} do
+      path =
+        Fixture.register(
+          fn assigns ->
+            ~H"""
+            <Cinder.Next.collection
+              id="albums"
+              query={Ash.Query.sort(Music.Album, :title)}
+              pagination={[size: 2]}
+              on_query_change={:albums_query}
+            >
+              <:field :let={album} name="title" filter>{album.title}</:field>
+            </Cinder.Next.collection>
+            """
+          end,
+          forward_to: self()
+        )
+
+      conn |> visit(path) |> fill_in("Title", with: "e")
+      read = &(&1 |> Ash.read!() |> Enum.map(fn album -> album.title end))
+
+      # The static render's mount sends one too, in this process, so by count
+      assert_receive {:albums_query, %{query: query, count: 5} = sent}
+      assert %{sent | query: nil} == %{query: nil, count: 5, component_id: "albums"}
+      assert read.(query) == ["Abbey", "Blue", "Cold", "Dark", "Echo"]
+
+      assert_receive {:albums_query, %{query: query, count: 3} = sent}
+      assert %{sent | query: nil} == %{query: nil, count: 3, component_id: "albums"}
+      assert read.(query) == ["Abbey", "Blue", "Echo"]
+    end
+
     # Enter sends the form again, unchanged
     test "filters that don't change stay on the page, and read nothing", %{conn: conn} do
       {:ok, view, _html} = live(conn, paged())
@@ -939,6 +971,32 @@ defmodule Cinder.Next.CollectionTest do
       allow(Ash, self(), view.pid)
       stub(Ash, :read, &call_original(Ash, :read, [&1, &2]))
       expect(Ash, :read, fn _query, _opts -> {:error, Ash.Error.to_error_class("Simulated")} end)
+    end
+
+    @tag :capture_log
+    test "send no query", %{conn: conn} do
+      path =
+        Fixture.register(
+          fn assigns ->
+            ~H"""
+            <Cinder.Next.collection
+              id="albums"
+              resource={Music.Album}
+              action={:failing}
+              on_query_change={:albums_query}
+            >
+              <:field :let={album} name="title">{album.title}</:field>
+            </Cinder.Next.collection>
+            """
+          end,
+          forward_to: self()
+        )
+
+      conn
+      |> visit(path)
+      |> assert_has("#albums [role=alert]", text: "An error occurred while loading data")
+
+      refute_received {:albums_query, _sent}
     end
 
     # The engine logs the failed read

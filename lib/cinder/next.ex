@@ -66,6 +66,9 @@ defmodule Cinder.Next do
   attr :on_bulk_action_result, :atom,
     doc: "A message to send the LiveView when a bulk action has run"
 
+  attr :on_query_change, :atom,
+    doc: "A message to send the LiveView with each read's query, without paging"
+
   attr :bulk_action_confirm, :any,
     doc: "A function component asking the user to confirm a bulk action"
 
@@ -407,6 +410,45 @@ defmodule Cinder.Next do
 
   In `config.exs`, it must be a named function (`&Module.function/1`), as a release
   can't store any other.
+
+  ## The query
+
+  ```heex
+  <Cinder.Next.collection
+    id="albums"
+    resource={MyApp.Album}
+    actor={@current_user}
+    on_query_change={:albums_query}
+  >
+    <:field :let={album} name="title" filter search>{album.title}</:field>
+  </Cinder.Next.collection>
+  ```
+
+  `on_query_change` sends the LiveView `{name, %{query:, count:, component_id:}}` after
+  each read. `query` is the `Ash.Query` read, with its filters, search, sort, action
+  and arguments but not its paging, for reading every matching record: for an export,
+  say. `count` is how many matched, when the collection counts them, or `nil`.
+  Nothing is sent when a read fails.
+
+  ```elixir
+  def handle_info({:albums_query, %{query: query}}, socket) do
+    {:noreply, assign(socket, albums_query: query)}
+  end
+
+  def handle_event("export", _params, socket) do
+    albums =
+      socket.assigns.albums_query
+      |> Ash.stream!(actor: socket.assigns.current_user, allow_stream_with: :full_read)
+      |> Enum.to_list()
+
+    # ...turn them into a CSV and send it to the user
+    {:noreply, socket}
+  end
+  ```
+
+  Stream it, as a paginated action's query reads one page at a time (or, with paging
+  required, as Ash's is by default, raises without one). Read it with the same
+  `actor`, `tenant` or `scope` you gave the collection.
 
   ## Selection
 

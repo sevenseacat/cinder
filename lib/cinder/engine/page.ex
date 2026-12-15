@@ -14,6 +14,8 @@ defmodule Cinder.Engine.Page do
   #   * `first_cursor` and `last_cursor` - for keyset pagination, the first and
   #     last records' cursors: the next page is `{:after, last_cursor}`, and the
   #     previous one `{:before, first_cursor}`. `nil` otherwise, or when empty.
+  #   * `query` - the `Ash.Query` read, without paging: read again, it gives every
+  #     matching record. `nil` until a read has given one.
 
   @type t :: %__MODULE__{
           records: [Ash.Resource.Record.t()],
@@ -23,7 +25,8 @@ defmodule Cinder.Engine.Page do
           more?: boolean(),
           previous?: boolean(),
           first_cursor: String.t() | nil,
-          last_cursor: String.t() | nil
+          last_cursor: String.t() | nil,
+          query: Ash.Query.t() | nil
         }
 
   defstruct records: [],
@@ -33,5 +36,6 @@ defmodule Cinder.Engine.Page do
             more?: false,
             previous?: false,
             first_cursor: nil,
-            last_cursor: nil
+            last_cursor: nil,
+            query: nil
 end

@@ -543,7 +543,14 @@ defmodule Cinder.Next.Collection do
   # that isn't one) moves to the last with records, or the first by keyset. A failed
   # page stays, to be tried again.
   defp read_done(socket, result) do
-    {state, page} = ReadState.done(result, socket.assigns.config.translate_error)
+    %{config: config, id: id} = socket.assigns
+    {state, page} = ReadState.done(result, config.translate_error)
+
+    if config.on_query_change && ReadState.loaded?(state) do
+      payload = %{query: page.query, count: page.count, component_id: id}
+      send(self(), {config.on_query_change, payload})
+    end
+
     socket = socket |> assign(read: state, page: page) |> after_read()
     if ReadState.failed?(state), do: socket, else: leave_emptied_page(socket)
   end

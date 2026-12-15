@@ -164,6 +164,11 @@ defmodule Music.Album do
       pagination(offset?: true, countable: false, required?: false)
     end
 
+    # Ash's default: paging can't be turned off, so a query reads a page at a time
+    read :paging_required do
+      pagination(offset?: true, countable: true)
+    end
+
     read :keyset_only do
       pagination(keyset?: true, required?: false)
     end
