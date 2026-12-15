@@ -1,5 +1,9 @@
 import Config
 
+config :ash,
+  policies: [show_policy_breakdowns?: true],
+  keyset_signing_secret: "0w9eIyHtBzfJhcyAWMcfvdv5xzkrIU7sV0uMHM6/hXE"
+
 # For development, we disable any cache and enable
 # debugging and code reloading.
 #

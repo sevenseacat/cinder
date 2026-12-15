@@ -1,5 +1,9 @@
 import Config
 
+config :ash,
+  policies: [show_policy_breakdowns?: true],
+  keyset_signing_secret: "J2pRHX5uGyYe+cMbhOYrwRKIqYrWrLeuz0VrfMyYqZ8"
+
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :cinder_dev, CinderDevWeb.Endpoint,

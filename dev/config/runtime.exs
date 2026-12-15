@@ -22,3 +22,15 @@ if config_env() == :dev do
       ]
     ]
 end
+
+if config_env() == :prod do
+  config :ash,
+    keyset_signing_secret:
+      :crypto.mac(
+        :hmac,
+        :sha256,
+        System.get_env("SECRET_KEY_BASE") ||
+          raise("environment variable SECRET_KEY_BASE is missing"),
+        "ash keyset signing"
+      )
+end
