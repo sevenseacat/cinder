@@ -37,6 +37,13 @@ defmodule Cinder.Next.Schema do
           "or a `:grid` or `:list` of each record's `<:item>`. " <>
           "A list of them can be switched between, starting on the first."
     ],
+    item_class: [
+      # `false` and `nil` are no class, as in HEEx, so `@flag && "class"` works
+      type: {:or, [nil, {:literal, false}, :string, {:list, :any}, {:fun, 1}]},
+      doc:
+        "A class for each row and item: as HEEx's `class` takes it, " <>
+          "or a function given the record that returns one."
+    ],
     sort: [
       type:
         {:keyword_list,

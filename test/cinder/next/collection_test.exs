@@ -1694,6 +1694,58 @@ defmodule Cinder.Next.CollectionTest do
       assert has_element?(view, ~s(#albums li[data-item-id="#{blue.id}"]), "Blue card")
     end
 
+    test "item_class gives each row and item a class from its record", %{conn: conn} do
+      path =
+        Fixture.register(fn assigns ->
+          ~H"""
+          <Cinder.Next.collection
+            id="albums"
+            resource={Music.Album}
+            layout={[:table, :grid]}
+            item_class={&["album", &1.genre == :jazz && "jazz"]}
+          >
+            <:field :let={album} name="title">{album.title}</:field>
+            <:item :let={album}>{album.title} card</:item>
+          </Cinder.Next.collection>
+          """
+        end)
+
+      {:ok, view, _html} = live(conn, path)
+      assert has_element?(view, ~s(#albums tr[class="album jazz"]), "Blue")
+      assert has_element?(view, ~s(#albums tr[class="album"]), "Abbey")
+
+      view |> element("#albums-layout button", "Grid") |> render_click()
+      assert has_element?(view, ~s(#albums li[class="album jazz"]), "Blue card")
+      assert has_element?(view, ~s(#albums li[class="album"]), "Abbey card")
+    end
+
+    # As HEEx's `class` does, `false` and `nil` are no class
+    test "an item_class that's false or nil gives no class", %{conn: conn} do
+      path =
+        Fixture.register(fn assigns ->
+          assigns = assign(assigns, :highlight, assigns[:highlight] || false)
+
+          ~H"""
+          <Cinder.Next.collection
+            id="albums"
+            resource={Music.Album}
+            item_class={@highlight && "highlight"}
+          >
+            <:field :let={album} name="title">{album.title}</:field>
+          </Cinder.Next.collection>
+          """
+        end)
+
+      {:ok, view, _html} = live(conn, path)
+      assert has_element?(view, ~s(#albums tr[class=""]), "Blue")
+
+      Fixture.run(view, &assign(&1, :highlight, true))
+      assert has_element?(view, ~s(#albums tr[class="highlight"]), "Blue")
+
+      Fixture.run(view, &assign(&1, :highlight, nil))
+      assert has_element?(view, ~s(#albums tr[class=""]), "Blue")
+    end
+
     # Its rows are keyed by their place, which mustn't show as an id. The resource
     # stores nothing, so the read is stubbed.
     test "a record without a primary key of one attribute carries no id", %{conn: conn} do

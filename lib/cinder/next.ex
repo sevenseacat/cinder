@@ -33,6 +33,10 @@ defmodule Cinder.Next do
       "How the records show: `:table` (the default), or `:grid` or `:list`, of each `<:item>`. " <>
         "A list of them, such as `[:table, :grid]`, can be switched between, starting on the first."
 
+  attr :item_class, :any,
+    doc:
+      "A class for each row and item, as HEEx's `class` takes it, or a function given the record that returns one"
+
   attr :sort, :list,
     default: [],
     doc: "How the collection sorts: `[mode: :additive | :exclusive, label: ...]`"
@@ -205,6 +209,9 @@ defmodule Cinder.Next do
   ```elixir
   assert has_element?(view, ~s(#albums [data-item-id="\#{album.id}"]), "Abbey Road")
   ```
+
+  `item_class` gives each row and item a class, as HEEx's `class` takes it, or from
+  a function given the record, such as `item_class={&(&1.genre == :jazz && "jazz")}`.
 
   ## Sorting
 

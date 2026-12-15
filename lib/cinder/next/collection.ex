@@ -652,6 +652,7 @@ defmodule Cinder.Next.Collection do
             :for={{record, index} <- Enum.with_index(@page.records)}
             :key={Config.item_key(@config, record, index)}
             data-item-id={@config.primary_key && Config.item_key(@config, record, index)}
+            class={Config.item_class(@config, record)}
           >
             <td :if={@config.selectable != false}>
               <.row_box
@@ -684,6 +685,7 @@ defmodule Cinder.Next.Collection do
           :for={{record, index} <- Enum.with_index(@page.records)}
           :key={Config.item_key(@config, record, index)}
           data-item-id={@config.primary_key && Config.item_key(@config, record, index)}
+          class={Config.item_class(@config, record)}
         >
           <.row_box
             :if={@config.selectable != false}

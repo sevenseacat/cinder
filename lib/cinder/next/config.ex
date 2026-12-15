@@ -29,6 +29,7 @@ defmodule Cinder.Next.Config do
   # values for. `argument_inputs` are their controls, as `filters` are.
   # `selectable` is as given (`false`, `true` or a function), and `primary_key` the
   # attribute records are told apart by, or `nil` when no one attribute is.
+  # `item_class` is as given: a class, or a function given each record.
   # `bulk_actions` are what can run on the selected records, each with its name (in
   # events), label and confirmation, and the engine's `Cinder.Engine.BulkAction`.
   defstruct [
@@ -43,6 +44,7 @@ defmodule Cinder.Next.Config do
     :bulk_action_confirm,
     :translate_error,
     :initial_load,
+    :item_class,
     selectable: false,
     layout: :table,
     layouts: [:table],
@@ -115,6 +117,13 @@ defmodule Cinder.Next.Config do
     to_string(Map.fetch!(record, key))
   end
 
+  @doc "A row or item's class, from `item_class`: as given, or the function's for `record`."
+  def item_class(%__MODULE__{item_class: class}, record) when is_function(class, 1) do
+    class.(record)
+  end
+
+  def item_class(%__MODULE__{item_class: class}, _record), do: class
+
   def build(options, field_slots, argument_slots, bulk_action_slots, item?) do
     # The schema fills in the page size, so whether `pagination` was given is asked first
     paginate? = options[:pagination] not in [nil, []]
@@ -144,6 +153,7 @@ defmodule Cinder.Next.Config do
       selectable: options[:selectable],
       layout: hd(options[:layout]),
       layouts: options[:layout],
+      item_class: options[:item_class],
       initial_load: options[:initial_load],
       primary_key: primary_key!(source, options),
       on_selection_change: options[:on_selection_change],
