@@ -178,13 +178,38 @@ defmodule Cinder.Next.Config do
   # collection's would be. With neither (`nil`, which the schema drops as not given),
   # Cinder's own is used.
   defp with_app_defaults(options) do
+    if Application.get_env(:cinder, :default_page_size) do
+      raise ArgumentError,
+            "`config :cinder, default_page_size:` is now `default_pagination:`, " <>
+              "as `[size: 25, size_options: [10, 25, 50]]`"
+    end
+
     defaults = [
       bulk_action_confirm: Application.get_env(:cinder, :bulk_action_confirm),
       translate_error: Application.get_env(:cinder, :translate_error),
       initial_load: Application.get_env(:cinder, :default_initial_load)
     ]
 
-    Keyword.merge(defaults, options, fn _key, default, given -> given || default end)
+    defaults
+    |> Keyword.merge(options, fn _key, default, given -> given || default end)
+    |> with_default_page_size()
+  end
+
+  # The app's `size` and `size_options` go together, so a collection that gives
+  # either is never checked against options it didn't write
+  # (anything but a keyword list is left for the schema to reject)
+  defp with_default_page_size(options) do
+    # Only `nil` is not given: `false` must reach the schema as given, to be rejected
+    pagination = if is_nil(options[:pagination]), do: [], else: options[:pagination]
+
+    if Keyword.keyword?(pagination) and Keyword.take(pagination, [:size, :size_options]) == [] do
+      app =
+        Keyword.take(Application.get_env(:cinder, :default_pagination, []), [:size, :size_options])
+
+      Keyword.put(options, :pagination, Keyword.merge(app, pagination))
+    else
+      options
+    end
   end
 
   # A `<:field>` declares its field, so a second one for a name would contradict it

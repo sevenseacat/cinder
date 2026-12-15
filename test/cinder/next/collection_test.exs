@@ -470,6 +470,65 @@ defmodule Cinder.Next.CollectionTest do
       |> titles(["Abbey", "Blue"])
     end
 
+    test "the app's default size and options, unless the collection gives a size",
+         %{conn: conn} do
+      Cinder.TestHelpers.put_app_env(:default_pagination, size: 2, size_options: [2, 3])
+
+      conn
+      |> visit(paged(Ash.Query.sort(Music.Album, :title), []))
+      |> titles(["Abbey", "Blue"])
+      |> page_size("3")
+      |> titles(["Abbey", "Blue", "Cold"])
+
+      conn
+      |> visit(paged(Ash.Query.sort(Music.Album, :title), size: 5))
+      |> titles(["Abbey", "Blue", "Cold", "Dark", "Echo"])
+      |> refute_has("#albums select")
+    end
+
+    test "with the app's default, a `pagination` that isn't a keyword list is still an error" do
+      Cinder.TestHelpers.put_app_env(:default_pagination, size: 2)
+
+      field = %{
+        __slot__: :field,
+        name: "title",
+        inner_block: fn _changed, album -> album.title end
+      }
+
+      assert_raise ArgumentError,
+                   ~s(<Cinder.Next.collection id="albums">: invalid value for :pagination option: ) <>
+                     "expected keyword list, got: false",
+                   fn ->
+                     render_component(&Cinder.Next.collection/1,
+                       id: "albums",
+                       resource: Music.Album,
+                       field: [field],
+                       pagination: false
+                     )
+                   end
+    end
+
+    test "0.18's default_page_size is an error saying what to write instead" do
+      Cinder.TestHelpers.put_app_env(:default_page_size, 50)
+
+      field = %{
+        __slot__: :field,
+        name: "title",
+        inner_block: fn _changed, album -> album.title end
+      }
+
+      assert_raise ArgumentError,
+                   "`config :cinder, default_page_size:` is now `default_pagination:`, " <>
+                     "as `[size: 25, size_options: [10, 25, 50]]`",
+                   fn ->
+                     render_component(&Cinder.Next.collection/1,
+                       id: "albums",
+                       resource: Music.Album,
+                       field: [field]
+                     )
+                   end
+    end
+
     test "choosing a page size shows the first page of that many", %{conn: conn} do
       conn
       |> visit(paged(Ash.Query.sort(Music.Album, :title), size: 2, size_options: [2, 3]))

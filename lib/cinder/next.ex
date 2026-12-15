@@ -295,6 +295,10 @@ defmodule Cinder.Next do
   at `size`, which must be one of them. Choosing goes back to the first page, and
   keeps the selection.
 
+  `config :cinder, default_pagination: [size: 50, size_options: [25, 50, 100]]` sets
+  both for every collection. A collection that gives either one uses neither of the
+  app's.
+
   A page past the last with records, from an old link or after a bulk action deleted
   its records, shows the last page with records instead.
 
