@@ -124,6 +124,9 @@ defmodule Cinder.Next do
 
   slot :item, doc: "Each record, in a grid or a list, given the record"
 
+  slot :row_action,
+    doc: "Links or buttons for each table row, given the record, all in the row's last cell"
+
   slot :empty,
     doc:
       "Shown when a read finds no records, given what's applied (see Empty, loading and errors)"
@@ -164,6 +167,21 @@ defmodule Cinder.Next do
   and its cells are its content, given each record with `:let`. A field with
   `column={false}` has no column, so no content, but can still be filtered or searched.
   Each field is declared once. Without a table (see Layouts), no field has content.
+
+  ### Row actions
+
+  ```heex
+  <:row_action :let={album}>
+    <.link navigate={~p"/albums/\#{album}"}>Show</.link>
+  </:row_action>
+  <:row_action :let={album}>
+    <.link navigate={~p"/albums/\#{album}/edit"}>Edit</.link>
+  </:row_action>
+  ```
+
+  Each `<:row_action>` is given the record, and they all go in each table row's last
+  cell, headed "Actions". They're not a column: they can't be sorted, filtered or
+  searched. A grid or a list has none, as its `<:item>` can hold its own.
 
   ## Layouts
 
@@ -586,6 +604,7 @@ defmodule Cinder.Next do
           :argument,
           :bulk_action,
           :item,
+          :row_action,
           :empty,
           :loading,
           :error
@@ -595,6 +614,7 @@ defmodule Cinder.Next do
       arguments={@argument}
       bulk_actions={@bulk_action}
       item_slot={@item}
+      row_action_slot={@row_action}
       empty_slot={@empty}
       loading_slot={@loading}
       error_slot={@error}

@@ -309,6 +309,13 @@ defmodule Cinder.Next.Schema do
   under its `options` key, unchecked: they're the type's to check.
   """
   def validate_field!(slot) do
+    # 0.18's action column was a `<:col>` with no field
+    if !slot[:name] do
+      raise ArgumentError,
+            ~s(<:field label="#{slot[:label]}"> needs a name. ) <>
+              "For links or buttons on each row, use <:row_action :let={record}>"
+    end
+
     attributes =
       slot
       |> Map.drop([:__slot__, :inner_block])

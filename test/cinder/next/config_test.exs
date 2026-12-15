@@ -41,6 +41,17 @@ defmodule Cinder.Next.ConfigTest do
              ["Title", "Artist > Name", "Details > Recorded On", "Cost"]
   end
 
+  # 0.18's action column was a `<:col>` with no field
+  test "a field with no name points to row actions" do
+    message =
+      "<:field label=\"Actions\"> needs a name. " <>
+        "For links or buttons on each row, use <:row_action :let={record}>"
+
+    assert_raise ArgumentError, message, fn ->
+      build([field("title"), field(nil, label: "Actions") |> Map.delete(:name)])
+    end
+  end
+
   test "each column is a field, to load what it shows" do
     config = build([field("title"), field("artist.name")])
 

@@ -1650,6 +1650,38 @@ defmodule Cinder.Next.CollectionTest do
   end
 
   describe "grid and list layouts" do
+    test "row actions share each table row's last cell, under one heading, and items have none",
+         %{conn: conn} do
+      path =
+        Fixture.register(fn assigns ->
+          ~H"""
+          <Cinder.Next.collection
+            id="albums"
+            query={Ash.Query.sort(Music.Album, :title)}
+            layout={[:table, :grid]}
+          >
+            <:field :let={album} name="title">{album.title}</:field>
+            <:item :let={album}>{album.title}</:item>
+            <:row_action :let={album}><a href={"/albums/#{album.id}"}>Show {album.title}</a></:row_action>
+            <:row_action :let={album}><button type="button">Edit {album.title}</button></:row_action>
+          </Cinder.Next.collection>
+          """
+        end)
+
+      conn
+      |> visit(path)
+      |> assert_has("#albums thead th", count: 2)
+      |> assert_has("#albums thead th:last-child", text: "Actions", exact: true)
+      |> assert_has("#albums tbody tr:first-child td", count: 2)
+      |> assert_has("#albums tbody tr:first-child td:last-child a", text: "Show Abbey")
+      |> assert_has("#albums tbody tr:first-child td:last-child button", text: "Edit Abbey")
+      |> assert_has("#albums tbody tr:last-child td:last-child a", text: "Show Blue")
+      |> click_button("#albums-layout button", "Grid")
+      |> assert_has("#albums li", text: "Abbey")
+      |> refute_has("#albums li a")
+      |> refute_has("#albums li button")
+    end
+
     defp with_layout(layout, opts \\ []) do
       Fixture.register(
         fn assigns ->

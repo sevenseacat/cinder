@@ -26,6 +26,9 @@ defmodule CinderDevWeb.Next.TableLive do
         <:field :let={album} name="is_remastered" label="Remastered" filter>
           {album.is_remastered}
         </:field>
+        <:row_action :let={album}>
+          <.link patch={~p"/next?#{[genre: album.genre]}"}>Same genre</.link>
+        </:row_action>
       </Cinder.Next.collection>
     </Layouts.app>
     """

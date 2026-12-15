@@ -59,6 +59,7 @@ defmodule Cinder.Next.Collection do
         id: assigns.id,
         columns: columns,
         item_slot: assigns.item_slot,
+        row_action_slot: assigns.row_action_slot,
         empty_slot: assigns.empty_slot,
         loading_slot: assigns.loading_slot,
         error_slot: assigns.error_slot,
@@ -652,6 +653,8 @@ defmodule Cinder.Next.Collection do
                 {column.label}
               <% end %>
             </th>
+            <%!-- Named, as an empty heading leaves a screen reader's column unnamed --%>
+            <th :if={@row_action_slot != []}>{dgettext("cinder", "Actions")}</th>
           </tr>
         </thead>
         <tbody>
@@ -671,6 +674,9 @@ defmodule Cinder.Next.Collection do
               />
             </td>
             <td :for={column <- @columns}>{render_slot(column, record)}</td>
+            <td :if={@row_action_slot != []}>
+              <span :for={action <- @row_action_slot}>{render_slot(action, record)}</span>
+            </td>
           </tr>
         </tbody>
       </table>

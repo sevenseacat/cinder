@@ -218,3 +218,8 @@ msgstr "Lista"
 #, elixir-autogen, elixir-format
 msgid "Table"
 msgstr "Tabell"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Actions"
+msgstr "Åtgärder"
