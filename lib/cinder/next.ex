@@ -196,6 +196,16 @@ defmodule Cinder.Next do
   `column={false}`, and without one, a field with content is an error, as it would
   never show. An `<:item>` needs a grid or a list, and a grid or a list needs one.
 
+  Each row and item carries its record's primary key, as text, in `data-item-id`,
+  whether or not anything can be selected. That's in the page's HTML even when no
+  field shows it, so mind a primary key that's private, like an email address. A
+  resource whose primary key isn't one attribute gets no `data-item-id`. Tests can
+  find a record whatever the layout or sort:
+
+  ```elixir
+  assert has_element?(view, ~s(#albums [data-item-id="\#{album.id}"]), "Abbey Road")
+  ```
+
   ## Sorting
 
   ```heex

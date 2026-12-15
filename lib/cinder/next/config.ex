@@ -28,7 +28,7 @@ defmodule Cinder.Next.Config do
   # `action` is the read action's name, and `arguments` the ones the user gives
   # values for. `argument_inputs` are their controls, as `filters` are.
   # `selectable` is as given (`false`, `true` or a function), and `primary_key` the
-  # attribute selected records are told apart by, when they can be.
+  # attribute records are told apart by, or `nil` when no one attribute is.
   # `bulk_actions` are what can run on the selected records, each with its name (in
   # events), label and confirmation, and the engine's `Cinder.Engine.BulkAction`.
   defstruct [
@@ -104,6 +104,17 @@ defmodule Cinder.Next.Config do
   def layout_params([_, _ | _]), do: ["layout"]
   def layout_params(_layouts), do: []
 
+  @doc """
+  The key a row or item is told apart by: its primary key, as a string, or without a
+  primary key of one attribute, its `index` on the page (LiveView's own default, as
+  a repeated key raises).
+  """
+  def item_key(%__MODULE__{primary_key: nil}, _record, index), do: index
+
+  def item_key(%__MODULE__{primary_key: key}, record, _index) do
+    to_string(Map.fetch!(record, key))
+  end
+
   def build(options, field_slots, argument_slots, bulk_action_slots, item?) do
     # The schema fills in the page size, so whether `pagination` was given is asked first
     paginate? = options[:pagination] not in [nil, []]
@@ -177,15 +188,14 @@ defmodule Cinder.Next.Config do
     end
   end
 
-  # Only needed when records can be selected: a resource that can't be selected
-  # needn't have a primary key of one attribute
+  # Only selection needs a primary key of one attribute: rows and items do without
   defp primary_key!(source, options) do
     case {options[:selectable], Engine.primary_key(source)} do
-      {false, _primary_key} ->
-        nil
-
       {_selectable, {:ok, key}} ->
         key
+
+      {false, {:error, _message}} ->
+        nil
 
       {_selectable, {:error, message}} ->
         raise ArgumentError,

@@ -1683,6 +1683,49 @@ defmodule Cinder.Next.CollectionTest do
       |> assert_has("#albums td", text: "Abbey")
     end
 
+    test "each row and item carries its record's primary key", %{conn: conn} do
+      [abbey, blue] = Music.Album |> Ash.Query.sort(:title) |> Ash.read!()
+      {:ok, view, _html} = live(conn, switching())
+      assert has_element?(view, ~s(#albums tr[data-item-id="#{abbey.id}"]), "Abbey")
+      assert has_element?(view, ~s(#albums tr[data-item-id="#{blue.id}"]), "Blue")
+
+      view |> element("#albums-layout button", "Grid") |> render_click()
+      assert has_element?(view, ~s(#albums li[data-item-id="#{abbey.id}"]), "Abbey card")
+      assert has_element?(view, ~s(#albums li[data-item-id="#{blue.id}"]), "Blue card")
+    end
+
+    # Its rows are keyed by their place, which mustn't show as an id. The resource
+    # stores nothing, so the read is stubbed.
+    test "a record without a primary key of one attribute carries no id", %{conn: conn} do
+      codes = [
+        %TestCompositeKey{position: 1, code: "A1"},
+        %TestCompositeKey{position: 2, code: "B2"}
+      ]
+
+      page = %Ash.Page.Offset{results: codes, limit: 25, offset: 0, more?: false}
+      stub(Ash, :read, fn _query, _opts -> {:ok, page} end)
+
+      path =
+        Fixture.register(fn assigns ->
+          ~H"""
+          <Cinder.Next.collection id="codes" resource={TestCompositeKey} layout={[:table, :grid]}>
+            <:field :let={code} name="code">{code.code}</:field>
+            <:item :let={code}>{code.code} card</:item>
+          </Cinder.Next.collection>
+          """
+        end)
+
+      {:ok, view, _html} = live(conn, path)
+      assert has_element?(view, "#codes tr", "A1")
+      assert has_element?(view, "#codes tr", "B2")
+      refute has_element?(view, "#codes [data-item-id]")
+
+      view |> element("#codes-layout button", "Grid") |> render_click()
+      assert has_element?(view, "#codes li", "A1 card")
+      assert has_element?(view, "#codes li", "B2 card")
+      refute has_element?(view, "#codes [data-item-id]")
+    end
+
     # The rule is `State.carry_over/4`'s; this checks a rebuild that reads the same
     # records still shows the carried-over layout
     test "a new first layout from the parent is shown, if the user hadn't switched",

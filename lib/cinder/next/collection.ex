@@ -648,7 +648,11 @@ defmodule Cinder.Next.Collection do
           </tr>
         </thead>
         <tbody>
-          <tr :for={record <- @page.records}>
+          <tr
+            :for={{record, index} <- Enum.with_index(@page.records)}
+            :key={Config.item_key(@config, record, index)}
+            data-item-id={@config.primary_key && Config.item_key(@config, record, index)}
+          >
             <td :if={@config.selectable != false}>
               <.row_box
                 id={RowSelection.id(@selection, record)}
@@ -676,7 +680,11 @@ defmodule Cinder.Next.Collection do
         {dgettext("cinder", "Select all on this page")}
       </label>
       <ul :if={@state.layout != :table} aria-busy={ReadState.loading?(@read) && "true"}>
-        <li :for={record <- @page.records}>
+        <li
+          :for={{record, index} <- Enum.with_index(@page.records)}
+          :key={Config.item_key(@config, record, index)}
+          data-item-id={@config.primary_key && Config.item_key(@config, record, index)}
+        >
           <.row_box
             :if={@config.selectable != false}
             id={RowSelection.id(@selection, record)}

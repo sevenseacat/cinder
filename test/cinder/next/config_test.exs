@@ -884,8 +884,9 @@ defmodule Cinder.Next.ConfigTest do
       Map.take(config, [:selectable, :primary_key, :on_selection_change])
     end
 
+    # The primary key identifies each row and item, selectable or not
     test "nothing is selectable unless asked" do
-      assert selection([]) == %{selectable: false, primary_key: nil, on_selection_change: nil}
+      assert selection([]) == %{selectable: false, primary_key: :id, on_selection_change: nil}
     end
 
     test "every record, or those a function picks, by their primary key" do
@@ -899,12 +900,23 @@ defmodule Cinder.Next.ConfigTest do
     # No one field identifies a record, so the selection couldn't say which
     test "a resource whose primary key isn't one attribute can't be selectable" do
       options = [id: "codes", resource: TestCompositeKey]
-      assert build([field("code")], options).selectable == false
+      assert %{selectable: false, primary_key: nil} = build([field("code")], options)
 
       assert_raise ArgumentError,
                    ~s(<Cinder.Next.collection id="codes">: `selectable` can't be used: ) <>
                      "TestCompositeKey's primary key isn't a single attribute: [:album_id, :position]",
                    fn -> build([field("code")], [selectable: true] ++ options) end
+    end
+
+    # LiveView raises on a duplicate key, so without a primary key of one attribute
+    # it's the row's place, as LiveView's own default is
+    test "a record's key is its primary key, or its place without one" do
+      id = Ash.UUID.generate()
+      config = build([field("title")])
+      assert Config.item_key(config, %Music.Album{id: id}, 3) == id
+
+      config = build([field("code")], id: "codes", resource: TestCompositeKey)
+      assert Config.item_key(config, %TestCompositeKey{position: 1, code: "A"}, 3) == 3
     end
   end
 

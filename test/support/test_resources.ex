@@ -104,6 +104,7 @@ defmodule TestRelationshipDomain do
   resources do
     resource(TestArtist)
     resource(TestAlbum)
+    resource(TestCompositeKey)
   end
 end
 
