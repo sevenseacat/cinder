@@ -134,7 +134,14 @@ defmodule Cinder.Next.Config do
     options = options |> with_app_defaults() |> Schema.validate_collection!()
     source = source!(options[:resource], options[:query])
     action = action!(source, options)
-    declared = field_slots |> Enum.map(&declare!/1) |> once_each!() |> shown!(options, item?)
+
+    declared =
+      field_slots
+      |> Enum.with_index(1)
+      |> Enum.map(&declare!/1)
+      |> once_each!()
+      |> shown!(options, item?)
+
     fields = Enum.map(declared, &field!(source, &1))
     declared = Enum.zip_with(declared, fields, &labelled/2)
     columns = Enum.filter(declared, & &1.column?)
@@ -173,6 +180,13 @@ defmodule Cinder.Next.Config do
         choices: sort_choices(declared)
       }
     }
+  rescue
+    # Raised at mount, after the parent rendered, so no line of the app's template is
+    # in the stacktrace: every message names the collection, as nothing else would
+    error in ArgumentError ->
+      collection = ~s(<Cinder.Next.collection id="#{options[:id]}">)
+      separator = if String.starts_with?(error.message, "<:"), do: " ", else: ": "
+      reraise ArgumentError, collection <> separator <> error.message, __STACKTRACE__
   end
 
   # The app's defaults (its confirm component, how errors are translated, when the
@@ -238,9 +252,7 @@ defmodule Cinder.Next.Config do
         nil
 
       {_selectable, {:error, message}} ->
-        raise ArgumentError,
-              ~s(<Cinder.Next.collection id="#{options[:id]}">: `selectable` can't be used: ) <>
-                message
+        raise ArgumentError, "`selectable` can't be used: " <> message
     end
   end
 
@@ -251,7 +263,7 @@ defmodule Cinder.Next.Config do
 
     if bulk_actions != [] and options[:selectable] == false do
       raise ArgumentError,
-            ~s(<Cinder.Next.collection id="#{options[:id]}">: bulk actions run on the ) <>
+            "bulk actions run on the " <>
               "selected records, so need `selectable`"
     end
 
@@ -336,7 +348,7 @@ defmodule Cinder.Next.Config do
         action
 
       {:error, message} ->
-        raise ArgumentError, ~s(<Cinder.Next.collection id="#{options[:id]}">: ) <> message
+        raise ArgumentError, message
     end
   end
 
@@ -446,9 +458,7 @@ defmodule Cinder.Next.Config do
         }
 
       {:error, message} when paginate? ->
-        raise ArgumentError,
-              ~s(<Cinder.Next.collection id="#{options[:id]}">: `pagination` can't be used: ) <>
-                message
+        raise ArgumentError, "`pagination` can't be used: " <> message
 
       {:error, _message} ->
         nil
@@ -462,7 +472,7 @@ defmodule Cinder.Next.Config do
 
     if size not in size_options do
       raise ArgumentError,
-            ~s(<Cinder.Next.collection id="#{options[:id]}">: `pagination`'s `size` \(#{size}\) ) <>
+            "`pagination`'s `size` (#{size}) " <>
               "must be one of its `size_options` (#{inspect(size_options, charlists: :as_lists)})"
     end
 
@@ -521,7 +531,18 @@ defmodule Cinder.Next.Config do
     raise ArgumentError, "give a collection a `resource` or a `query`, not both"
   end
 
-  defp declare!(slot) do
+  # 0.18's action column was a `<:col>` with no field. With no name to go by, it's
+  # found by its number among the fields, and its label if it has one.
+  defp declare!({slot, number}) do
+    if !slot[:name] do
+      label = if is_binary(slot[:label]) and slot[:label] != "", do: slot[:label]
+
+      raise ArgumentError,
+            "<:field> ##{number}#{label && ~s| (label="#{label}")|} " <>
+              "is missing its required `name` attribute. " <>
+              "For links or buttons on each row, use <:row_action :let={record}> instead."
+    end
+
     attributes = Schema.validate_field!(slot)
 
     %{
@@ -542,7 +563,6 @@ defmodule Cinder.Next.Config do
   # too. A grid or a list shows the `<:item>`, which may show any field, so every one
   # is loaded; an `<:item>` with neither would never show.
   defp shown!(declared, options, item?) do
-    collection = ~s(<Cinder.Next.collection id="#{options[:id]}">)
     layouts = options[:layout]
     attr = layout_attr(layouts)
     table? = :table in layouts
@@ -550,11 +570,11 @@ defmodule Cinder.Next.Config do
 
     cond do
       cards? and !item? ->
-        raise ArgumentError, "#{collection}: #{attr} shows each record's <:item>, so needs one"
+        raise ArgumentError, "#{attr} shows each record's <:item>, so needs one"
 
       item? and !cards? ->
         raise ArgumentError,
-              "#{collection}: #{attr} has no grid or list to show each record's <:item> in: " <>
+              "#{attr} has no grid or list to show each record's <:item> in: " <>
                 "list one too, as in layout={[:table, :grid]}"
 
       table? ->
@@ -562,7 +582,7 @@ defmodule Cinder.Next.Config do
 
         if !Enum.any?(declared, &(&1.column? and &1.content?)) do
           raise ArgumentError,
-                "#{collection}: a table needs a column: give a <:field> content, " <>
+                "a table needs a column: give a <:field> content, " <>
                   "or show each record's <:item> with layout={:grid}"
         end
 

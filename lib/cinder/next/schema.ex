@@ -237,15 +237,17 @@ defmodule Cinder.Next.Schema do
   def argument, do: @argument
   def bulk_action, do: @bulk_action
 
-  @doc "The collection's options, checked."
+  @doc """
+  The collection's options, checked. Its errors don't name the collection:
+  `Cinder.Next.Config.build/5` names it for every error.
+  """
   def validate_collection!(options) do
-    declaration = ~s(<Cinder.Next.collection id="#{options[:id]}">)
-    check_query_opts!(options[:query_opts] || [], declaration)
+    check_query_opts!(options[:query_opts] || [])
 
     # Checking `query_opts` against the read options' schema fills in Ash's
     # defaults, which are Ash's to apply: only the options given are kept
     options
-    |> validate!(@collection, declaration)
+    |> validate!(@collection, nil)
     |> Keyword.replace(:query_opts, options[:query_opts])
   end
 
@@ -284,7 +286,7 @@ defmodule Cinder.Next.Schema do
 
   # Before the schema, which would only call these unknown: `select`, and the
   # collection's own attributes (such as `actor` and `tenant`)
-  defp check_query_opts!(query_opts, declaration) do
+  defp check_query_opts!(query_opts) do
     explained = [:select | Keyword.keys(@collection) -- Keyword.keys(Cinder.Engine.read_opts())]
 
     if Keyword.keyword?(query_opts) do
@@ -294,12 +296,12 @@ defmodule Cinder.Next.Schema do
 
         :select ->
           raise ArgumentError,
-                "#{declaration}: `select` isn't a read option: " <>
+                "`select` isn't a read option: " <>
                   "select on the query instead, as in query={Ash.Query.select(Resource, [...])}"
 
         key ->
           raise ArgumentError,
-                "#{declaration}: give `#{key}` as the collection's own attribute, not in `query_opts`"
+                "give `#{key}` as the collection's own attribute, not in `query_opts`"
       end
     end
   end
@@ -309,13 +311,6 @@ defmodule Cinder.Next.Schema do
   under its `options` key, unchecked: they're the type's to check.
   """
   def validate_field!(slot) do
-    # 0.18's action column was a `<:col>` with no field
-    if !slot[:name] do
-      raise ArgumentError,
-            ~s(<:field label="#{slot[:label]}"> needs a name. ) <>
-              "For links or buttons on each row, use <:row_action :let={record}>"
-    end
-
     attributes =
       slot
       |> Map.drop([:__slot__, :inner_block])
@@ -375,12 +370,14 @@ defmodule Cinder.Next.Schema do
   defp shorthand({key, false}) when key in [:sort, :filter], do: []
   defp shorthand(attribute), do: [attribute]
 
-  # An attr given as `nil` means "not given"
+  # An attr given as `nil` means "not given". The collection's own errors have no
+  # declaration: `Config.build/5` names the collection for every error.
   defp validate!(options, schema, declaration) do
     options = Enum.reject(options, fn {_key, value} -> is_nil(value) end)
 
     case Spark.Options.validate(options, schema) do
       {:ok, options} -> options
+      {:error, error} when is_nil(declaration) -> raise ArgumentError, message(error)
       {:error, error} -> raise ArgumentError, "#{declaration}: #{message(error)}"
     end
   end

@@ -550,7 +550,8 @@ defmodule Cinder.Next.CollectionTest do
       }
 
       assert_raise ArgumentError,
-                   "`config :cinder, default_page_size:` is now `default_pagination:`, " <>
+                   ~s(<Cinder.Next.collection id="albums">: ) <>
+                     "`config :cinder, default_page_size:` is now `default_pagination:`, " <>
                      "as `[size: 25, size_options: [10, 25, 50]]`",
                    fn ->
                      render_component(&Cinder.Next.collection/1,
