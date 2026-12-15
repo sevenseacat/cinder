@@ -146,6 +146,21 @@ defmodule Cinder.EngineTest do
                ~s("artist" can't be filtered or sorted: it is a relationship)
     end
 
+    test "a tiebreaker that isn't a field, or can't be sorted, is an error naming both" do
+      assert {:ok, %{then: ["added_at"]}} =
+               Engine.field(Music.Album, %Field{
+                 name: "title",
+                 sortable?: true,
+                 then: ["added_at"]
+               })
+
+      assert error("title", %{sortable?: true, then: ["nope"]}) ==
+               ~s("title"'s tiebreaker "nope" is not a field of Music.Album)
+
+      assert error("title", %{sortable?: true, then: ["title_with"]}) ==
+               ~s("title"'s tiebreaker "title_with" can't be sorted: it is a calculation that needs arguments \(suffix\))
+    end
+
     test "the field's path: its relationships, then its name, then any names inside it" do
       path = fn name ->
         {:ok, field} = Engine.field(Music.Album, %Field{name: name})

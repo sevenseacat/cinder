@@ -235,6 +235,17 @@ defmodule Cinder.Next do
   each direction in each sortable field's `cycle`. Choosing one replaces the sort, in
   either mode. `label` names the select.
 
+  `then` puts what a field's sort leaves tied in a set order:
+
+  ```heex
+  <:field :let={stop} name="position" sort={[then: ["inserted_at"]]}>{stop.position}</:field>
+  ```
+
+  While the field is sorted, its tiebreakers go after the whole sort, in the field's
+  direction, so they only order the records that sort leaves tied. A tiebreaker that's
+  already in the sort keeps its own place and direction. Tiebreakers needn't be
+  declared fields, and they're only in the query, never in the URL or the controls.
+
   ## Filters
 
   ```heex

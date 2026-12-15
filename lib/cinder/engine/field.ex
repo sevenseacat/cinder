@@ -14,6 +14,8 @@ defmodule Cinder.Engine.Field do
   #     options
   #   * `sortable?` and `searchable?` - what the developer allowed, so what input
   #     from outside the template (the URL, a search term) is checked against
+  #   * `then` - field names that order what this field's sort leaves tied, while
+  #     it's in the sort
   #   * `load?` - whether to load it, for the shell to show (as a column, hidden
   #     or not, or in an item)
   #   * `load` - filled in, when `load?`: what it needs loaded, for
@@ -28,13 +30,23 @@ defmodule Cinder.Engine.Field do
           filter: filter() | %{optional(:type) => atom(), optional(:options) => keyword()} | nil,
           sortable?: boolean(),
           searchable?: boolean(),
+          then: [String.t()],
           load?: boolean(),
           load: term(),
           path: [String.t()] | nil
         }
 
   @enforce_keys [:name]
-  defstruct [:name, :filter, :load, :path, sortable?: false, searchable?: false, load?: false]
+  defstruct [
+    :name,
+    :filter,
+    :load,
+    :path,
+    sortable?: false,
+    searchable?: false,
+    then: [],
+    load?: false
+  ]
 
   # The column map the engine's internals (`QueryBuilder`, `FilterManager`,
   # `UrlManager`), filter types and a custom `search_fn` read, with every key set.

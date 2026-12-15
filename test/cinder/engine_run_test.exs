@@ -43,6 +43,25 @@ defmodule Cinder.EngineRunTest do
     assert %Page{page: 1, page_size: 25, more?: false, previous?: false} = page
   end
 
+  test "a field's tiebreakers order what its sort leaves tied, in its direction" do
+    generate(album(title: "Dawn", price: Decimal.new("12.00")))
+    fields = fields(%{"price" => %{sortable?: true, then: ["title"]}})
+
+    assert titles(run(%{sort: [{"price", :asc}]}, [], fields)) == [
+             "Abbey",
+             "Blue",
+             "Dawn",
+             "Cold"
+           ]
+
+    assert titles(run(%{sort: [{"price", :desc}]}, [], fields)) == [
+             "Cold",
+             "Dawn",
+             "Blue",
+             "Abbey"
+           ]
+  end
+
   test "an empty sort leaves the source query's own sort alone" do
     source = Ash.Query.sort(Music.Album, price: :desc)
     {:ok, page} = Engine.run(source, fields(), %Query{}, [])

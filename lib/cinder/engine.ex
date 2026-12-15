@@ -56,15 +56,34 @@ defmodule Cinder.Engine do
   def field(source, %Field{name: name} = field) do
     uses = [filtered: field.filter != nil, sorted: field.sortable?, searched: field.searchable?]
 
-    with {:ok, resolved} <- resolve(Ash.Query.new(source).resource, name),
+    resource = Ash.Query.new(source).resource
+
+    with {:ok, resolved} <- resolve(resource, name),
          :ok <- queryable(resolved, uses),
-         {:ok, filter} <- filter(resolved, field.filter) do
+         {:ok, filter} <- filter(resolved, field.filter),
+         :ok <- tiebreakers(resource, field.then) do
       load = if field.load?, do: Cinder.Field.load(resolved)
       path = Enum.map(resolved.relationships, &to_string/1) ++ [to_string(resolved.name)]
       {:ok, %{field | filter: filter, load: load, path: path ++ resolved.embedded_path}}
     else
-      {:error, problem} -> {:error, "#{inspect(name)} #{problem}"}
+      {:error, {:tiebreaker, tiebreaker, problem}} ->
+        {:error, "#{inspect(name)}'s tiebreaker #{inspect(tiebreaker)} #{problem}"}
+
+      {:error, problem} ->
+        {:error, "#{inspect(name)} #{problem}"}
     end
+  end
+
+  # Each is checked as a sorted field is
+  defp tiebreakers(resource, then) do
+    Enum.reduce_while(then, :ok, fn tiebreaker, :ok ->
+      with {:ok, resolved} <- resolve(resource, tiebreaker),
+           :ok <- queryable(resolved, sorted: true) do
+        {:cont, :ok}
+      else
+        {:error, problem} -> {:halt, {:error, {:tiebreaker, tiebreaker, problem}}}
+      end
+    end)
   end
 
   @doc """
@@ -325,6 +344,7 @@ defmodule Cinder.Engine do
       arguments: argument_values(query.arguments, opts[:arguments] || []),
       search_term: query.search,
       sort_by: query.sort,
+      tiebreakers: Map.new(fields, &{&1.name, &1.then}),
       current_page: query.page,
       page_size: query.page_size || %Query{}.page_size,
       after_keyset: Query.cursor(query, :after),

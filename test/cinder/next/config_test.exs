@@ -185,13 +185,24 @@ defmodule Cinder.Next.ConfigTest do
         ])
 
       assert Enum.map(config.columns, & &1.sort) == [
-               %{cycle: [nil, :asc, :desc]},
-               %{cycle: [:desc, :asc, nil]},
+               %{cycle: [nil, :asc, :desc], then: []},
+               %{cycle: [:desc, :asc, nil], then: []},
                nil
              ]
 
       assert Enum.map(config.fields, &{&1.name, &1.sortable?}) ==
                [{"title", true}, {"added_at", true}, {"price", false}]
+    end
+
+    test "a column's tiebreakers go to the engine, which checks them" do
+      config = build([field("price", sort: [then: ["title", "added_at"]])])
+      assert [%{name: "price", then: ["title", "added_at"]}] = config.fields
+
+      assert_raise ArgumentError,
+                   ~s("price"'s tiebreaker "nope" is not a field of Music.Album),
+                   fn ->
+                     build([field("price", sort: [then: ["nope"]])])
+                   end
     end
 
     test "the sort mode is additive unless given" do

@@ -582,7 +582,7 @@ defmodule Cinder.Next.Config do
             ~s(<:field name="#{name}">: a sort cycle needs a direction, got: #{inspect(sort[:cycle])})
     end
 
-    %{cycle: sort[:cycle]}
+    %{cycle: sort[:cycle], then: sort[:then]}
   end
 
   # The type is left out when it isn't given, for `Engine.field/2` to infer
@@ -612,6 +612,7 @@ defmodule Cinder.Next.Config do
       name: declared.field,
       load?: declared.load?,
       sortable?: declared.sort != nil,
+      then: (declared.sort && declared.sort.then) || [],
       searchable?: declared.search?,
       filter: declared.filter && Map.delete(declared.filter, :label)
     }
