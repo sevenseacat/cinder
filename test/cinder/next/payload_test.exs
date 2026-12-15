@@ -5,7 +5,7 @@ defmodule Cinder.Next.PayloadTest do
   use Cinder.ConnCase, async: false
 
   import Phoenix.ConnTest, only: [get: 2]
-  import Phoenix.LiveViewTest, only: [element: 2, element: 3, live: 2, render_click: 1]
+  import Phoenix.LiveViewTest, only: [element: 2, live: 2, render_click: 1]
 
   alias Cinder.TestLive.Fixture
 
