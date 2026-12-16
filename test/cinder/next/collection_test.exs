@@ -362,6 +362,14 @@ defmodule Cinder.Next.CollectionTest do
       |> titles(["Cold", "Dark"])
     end
 
+    test "the navigation is named in the user's language", %{conn: conn} do
+      Gettext.put_locale("de")
+
+      # The static render, as it runs in this process, whose locale that is
+      html = conn |> get(paged()) |> html_response(200)
+      assert html =~ ~s(<nav aria-label="Seitennavigation">)
+    end
+
     test "on_query_change sends each read's query, without paging, and its count",
          %{conn: conn} do
       path =

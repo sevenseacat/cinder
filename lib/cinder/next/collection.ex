@@ -742,7 +742,7 @@ defmodule Cinder.Next.Collection do
       <%!-- The page size can be chosen even on one page, so a user who chose more can go back to fewer --%>
       <nav
         :if={@config.pagination && (@page.previous? or @page.more? or size_choice?(@config))}
-        aria-label="Pagination"
+        aria-label={dgettext("cinder", "Pagination")}
       >
         <div :if={@page.previous? or @page.more?}>
           <button

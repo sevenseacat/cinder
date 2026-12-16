@@ -220,3 +220,8 @@ msgstr "Tabela"
 #, elixir-autogen, elixir-format
 msgid "Actions"
 msgstr "Ações"
+
+#: lib/cinder/next/collection.ex
+#, elixir-autogen, elixir-format
+msgid "Pagination"
+msgstr "Paginação"
