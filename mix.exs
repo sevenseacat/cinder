@@ -58,7 +58,8 @@ defmodule Cinder.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:ash, "~> 3.24 and >= 3.24.5"},
+      # Ash 3.37 adds authorize? to the calculations used for relationship and embedded sorts.
+      {:ash, "~> 3.37"},
       # Not used directly: for SQL data layers, 0.6.3 is the first that supports the
       # `string_starts_with`/`string_ends_with` text filters use
       {:ash_sql, ">= 0.6.3", optional: true},
@@ -72,6 +73,7 @@ defmodule Cinder.MixProject do
       {:igniter, "~> 0.5", only: [:dev, :test]},
       {:sourceror, "~> 1.8", only: [:dev, :test]},
       {:mimic, "~> 2.3", only: :test},
+      {:simple_sat, "~> 0.1", only: :test},
       {:phoenix_test, "~> 0.11", only: :test, runtime: false},
       {:lazy_html, ">= 0.1.0", only: :test},
       {:ex_check, "~> 0.16", only: [:dev], runtime: false},

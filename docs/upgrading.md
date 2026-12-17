@@ -8,6 +8,48 @@ SPDX-License-Identifier: MIT
 
 This guide covers breaking changes, deprecations, and migration paths for Cinder.
 
+## Unreleased
+
+### User filters, searches and sorts now respect Ash policies
+
+Cinder requires Ash 3.37.0 or later in the 3.x series to authorize sorts on
+relationships and embedded fields. We recommend updating to the latest patched
+Ash release with `mix deps.update ash`.
+
+**If you use keyset pagination, upgrade Ash to at least 3.38.0.** Cinder passes
+cursors from the URL to Ash. Earlier versions are affected by
+[CVE-2026-124283](https://cna.erlef.org/cves/CVE-2026-124283.html), which allows
+a forged cursor to trigger code execution or SQL injection.
+
+If you display a private field, check that the intended users can still filter and
+sort by it. On resources with field policies, `private_fields :show` controls
+what appears on the returned record. A filter may match nothing or a sort may
+have no effect even when the value is visible.
+
+For example, if staff should be able to use a private `position` field, test
+the following policy with your Ash version and your application's actor.
+
+```elixir
+field_policies do
+  private_fields :include
+
+  field_policy :position do
+    authorize_if actor_attribute_equals(:role, :staff)
+  end
+
+  # Keep the resource's other field policies here.
+end
+```
+
+The setting applies to **all private fields** on this resource. Review their
+policies and test reads, filters and sorts with both staff and non-staff actors
+before changing it.
+
+Cinder treats expressions returned by custom filter and search callbacks as
+user input too. Check searches across relationships with an actor who cannot
+read the related records. Keep fixed application restrictions in the source
+query. Cinder preserves its filters and the unchanged leading sort order.
+
 ## Upgrading to 0.18.0
 
 ### Changed: Cinder requires LiveView 1.1 and ships a JS hook

@@ -52,10 +52,12 @@ defmodule Cinder.QueryBuilder do
       case validate_sortable_fields(sort_by, resource) do
         :ok ->
           prepared_query =
-            base_query
+            %{base_query | filter: nil}
             |> apply_filters(filters, columns)
             |> apply_search(search_term, columns, search_fn)
+            |> add_to_source_filter(base_query.filter)
             |> apply_sorting(sort_by)
+            |> mark_sorts_as_input(base_query)
             |> apply_action(options)
 
           {:ok, prepared_query}
@@ -82,6 +84,64 @@ defmodule Cinder.QueryBuilder do
 
         {:error, error}
     end
+  end
+
+  # What the user filters and searches by is marked as theirs, so Ash applies their
+  # policies to it: otherwise which records match tells them about values they can't
+  # see. The source query's own filter is the app's, so it's kept as it was given.
+  defp add_to_source_filter(%{filter: nil} = query, source_filter) do
+    %{query | filter: source_filter}
+  end
+
+  defp add_to_source_filter(%{filter: filter} = query, source_filter) do
+    %{query | filter: Ash.Filter.add_to_filter!(source_filter, mark_as_input(filter))}
+  end
+
+  # As for filters, for the sorts. The source query's sort is read to show it, then
+  # applied again as if the user chose it, so it's the app's for as long as the sorts
+  # match it, from the first. Past that, even a field it sorts by later is the user's:
+  # sorting by it first gives a different order.
+  defp mark_sorts_as_input(query, source) do
+    from_source =
+      query.sort
+      |> Enum.zip(source.sort)
+      |> Enum.take_while(fn {sort, source_sort} -> sort == source_sort end)
+      |> length()
+
+    {source_sorts, user_sorts} = Enum.split(query.sort, from_source)
+    source_indices = Enum.filter(source.sort_input_indices, &(&1 < from_source))
+    user_indices = Enum.to_list(from_source..(length(query.sort) - 1)//1)
+
+    %{
+      query
+      | sort: source_sorts ++ Enum.map(user_sorts, &mark_sort_as_input/1),
+        sort_input_indices: source_indices ++ user_indices
+    }
+  end
+
+  # Ash doesn't check a sort by an unnamed calculation (an embedded field's) by its
+  # index, only by what's inside it
+  defp mark_sort_as_input({%{calc_name: nil, opts: [expr: expr]} = calculation, direction}) do
+    {%{calculation | opts: [expr: mark_as_input(expr)], authorize?: true}, direction}
+  end
+
+  defp mark_sort_as_input(sort), do: sort
+
+  # `Ash.Filter.map/2` doesn't go inside `exists` or `parent`
+  defp mark_as_input(expression) do
+    Ash.Filter.map(expression, fn
+      %Ash.Query.Ref{} = ref ->
+        %{ref | input?: true}
+
+      %Ash.Query.Exists{expr: expr} = exists ->
+        {:halt, %{exists | input?: true, expr: mark_as_input(expr)}}
+
+      %Ash.Query.Parent{expr: expr} = parent ->
+        {:halt, %{parent | expr: mark_as_input(expr)}}
+
+      other ->
+        other
+    end)
   end
 
   @doc """
@@ -594,7 +654,8 @@ defmodule Cinder.QueryBuilder do
     # Existing filters stay on the outer query, not inside each search branch.
     # A column whose filter can't be built then leaves `filter` nil and is
     # skipped, rather than adding a branch that is just the existing filters.
-    search_query = query |> Ash.Query.new() |> Ash.Query.unset(:filter)
+    # (`Ash.Query.unset/2` would put the resource's base filter back.)
+    search_query = %{Ash.Query.new(query) | filter: nil}
 
     Enum.reduce(searchable_columns, [], fn column, acc ->
       # Use case-insensitive search by wrapping with Ash.CiString
