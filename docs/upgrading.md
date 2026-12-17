@@ -10,7 +10,13 @@ This guide covers breaking changes, deprecations, and migration paths for Cinder
 
 ## Unreleased
 
-### User filters, searches and sorts now respect Ash policies
+### Filtering, searching and sorting on restricted fields and relationships
+
+Ash already applied read policies to the records returned by the table.
+However, a field or related record hidden from a user could still influence
+which rows matched or how they were ordered. Cinder now marks user filters,
+searches and sorts as input so Ash can apply field policies and the read
+policies of related resources to those operations.
 
 Cinder requires Ash 3.37.0 or later in the 3.x series to authorize sorts on
 relationships and embedded fields. We recommend updating to the latest patched
