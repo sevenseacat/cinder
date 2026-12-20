@@ -85,7 +85,7 @@ configure filtering and sorting:
 ## Requirements
 
 - Phoenix LiveView 1.1+
-- Ash Framework 3.24.5+
+- Ash Framework 3.37.0+ (use 3.38.0+ for [keyset pagination](docs/upgrading.md))
 - Elixir 1.17+
 
 ## Contributing

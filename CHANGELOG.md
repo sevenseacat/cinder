@@ -8,6 +8,10 @@ SPDX-License-Identifier: MIT
 
 ## Unreleased
 
+### Security
+
+* Cinder now marks user filters, searches and sorts as input so Ash can enforce field and relationship policies. This includes expressions returned by custom filters and searches. Requires Ash 3.37.0 or later in the 3.x series. Applications using keyset pagination should upgrade to at least Ash 3.38.0 (CVE-2026-124283). See the [upgrade guide](docs/upgrading.md).
+
 ### Improvements
 
 * Cinder accepts any Gettext 1.x, where it required 1.0.x.
