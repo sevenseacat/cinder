@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## Unreleased
+## v0.18.2 (2026-12-20)
 
 ### Security
 
@@ -21,7 +21,7 @@ SPDX-License-Identifier: MIT
 * Tables with `sort_mode="exclusive"` now sort by only the first column when the URL lists several.
 * Bulk actions with changes that can't be done atomically now run, instead of failing with `NoMatchingBulkStrategy`.
 
-## v0.18.1 (2026-01-11)
+## v0.18.1 (2026-11-01)
 
 ### Bug fixes
 
