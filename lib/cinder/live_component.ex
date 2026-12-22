@@ -1065,6 +1065,7 @@ defmodule Cinder.LiveComponent do
     |> assign(:data, assigns[:data] || [])
     |> assign(:sort_by, assigns[:sort_by] || extract_initial_sorts(assigns))
     |> assign(:filters, assigns[:filters] || %{})
+    |> assign_new(:raw_filter_params, fn -> %{} end)
     |> assign(:search_term, assigns[:search_term] || "")
     |> assign(:theme, assigns[:theme] || Cinder.Theme.default())
     |> assign(:query_opts, assigns[:query_opts] || [])
@@ -1105,16 +1106,18 @@ defmodule Cinder.LiveComponent do
         qc -> qc
       end
 
-    # Field names of filterable columns (for URL state management)
-    filter_field_names =
+    # Cell slots capture parent assigns and can change on every URL patch.
+    # Keep only the fields used by the controls so sorting skips their render.
+    filter_columns =
       query_columns
       |> Enum.filter(& &1.filterable)
-      |> Enum.map(& &1.field)
+      |> Enum.map(&Map.take(&1, [:field, :label, :filterable, :filter_type, :filter_options]))
 
     socket
     |> assign(:columns, columns)
     |> assign(:query_columns, query_columns)
-    |> assign(:filter_field_names, filter_field_names)
+    |> assign(:filter_columns, filter_columns)
+    |> assign(:filter_field_names, Enum.map(filter_columns, & &1.field))
   end
 
   defp extract_initial_sorts(assigns) do

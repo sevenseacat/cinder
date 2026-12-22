@@ -24,13 +24,15 @@ defmodule Cinder.Renderers.Table do
   Renders the table layout.
   """
   def render(assigns) do
+    assigns = renderer_defaults(assigns)
+
     ~H"""
     <div class={[@theme.container_class, "relative"]} data-key="container_class">
       <!-- Filter Controls (including search) -->
       <div :if={@show_filters} class={@theme.controls_class} data-key="controls_class">
         <Cinder.FilterManager.render_filter_controls
           table_id={@id}
-          columns={Map.get(assigns, :query_columns, @columns)}
+          columns={@filter_columns}
           filters={@filters}
           theme={@theme}
           target={@myself}
@@ -40,8 +42,8 @@ defmodule Cinder.Renderers.Table do
           show_search={@search_enabled}
           search_label={@search_label}
           search_placeholder={@search_placeholder}
-          raw_filter_params={Map.get(assigns, :raw_filter_params, %{})}
-          controls_slot={Map.get(assigns, :controls_slot, [])}
+          raw_filter_params={@raw_filter_params}
+          controls_slot={@controls_slot}
         />
       </div>
 
@@ -88,7 +90,7 @@ defmodule Cinder.Renderers.Table do
           </thead>
           <tbody class={[@theme.tbody_class, (@show_loading_state && "opacity-75" || "")]} data-key="tbody_class">
             <tr :for={item <- @data} :if={not @error}
-                class={selection_classes(@theme.row_class, Map.get(assigns, :item_class), @row_click, @selectable, @selected_ids, item, @id_field, Map.get(@theme, :selected_row_class))}
+                class={selection_classes(@theme.row_class, @item_class, @row_click, @selectable, @selected_ids, item, @id_field, Map.get(@theme, :selected_row_class))}
                 data-item-id={to_string(Map.get(item, @id_field))}
                 data-key="row_class"
                 phx-click={selection_click_action(@row_click, @selectable, @selected_ids, item, @id_field, @myself)}>
@@ -162,7 +164,7 @@ defmodule Cinder.Renderers.Table do
         myself={@myself}
         show_pagination={@show_pagination}
         pagination_mode={@pagination_mode}
-        total_count={Map.get(assigns, :total_count)}
+        total_count={@total_count}
         id={@id}
       />
     </div>

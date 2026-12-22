@@ -5,7 +5,22 @@
 defmodule Cinder.Renderers.Helpers do
   @moduledoc false
 
+  import Phoenix.Component, only: [assign_new: 3]
+
   alias Cinder.Selection
+
+  # Resolve optional assigns outside HEEx so LiveView can track each dependency.
+  def renderer_defaults(assigns) do
+    assigns
+    |> assign_new(:filter_columns, fn -> Map.get(assigns, :query_columns, assigns.columns) end)
+    |> assign_new(:raw_filter_params, fn -> %{} end)
+    |> assign_new(:controls_slot, fn -> [] end)
+    |> assign_new(:item_class, fn -> nil end)
+    |> assign_new(:total_count, fn -> nil end)
+    |> assign_new(:selectable, fn -> false end)
+    |> assign_new(:selected_ids, fn -> MapSet.new() end)
+    |> assign_new(:id_field, fn -> :id end)
+  end
 
   @doc """
   Builds the CSS classes for a selectable row/item.

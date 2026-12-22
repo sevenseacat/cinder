@@ -6,6 +6,12 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## Unreleased
+
+### Improvements
+
+* Tables, grids and lists now skip re-rendering unchanged filter controls, reducing the amount of data LiveView sends when sorting or changing pages.
+
 ## v0.18.2 (2026-12-20)
 
 ### Security

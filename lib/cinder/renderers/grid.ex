@@ -38,6 +38,7 @@ defmodule Cinder.Renderers.Grid do
 
     assigns =
       assigns
+      |> renderer_defaults()
       |> assign(:has_item_slot, has_item_slot)
       |> assign(:grid_container_class, container_class)
       |> assign(:grid_item_class, item_class)
@@ -51,7 +52,7 @@ defmodule Cinder.Renderers.Grid do
         <Cinder.FilterManager.render_filter_controls
           :if={@show_filters}
           table_id={@id}
-          columns={Map.get(assigns, :query_columns, @columns)}
+          columns={@filter_columns}
           filters={@filters}
           theme={@theme}
           target={@myself}
@@ -61,8 +62,8 @@ defmodule Cinder.Renderers.Grid do
           show_search={@search_enabled}
           search_label={@search_label}
           search_placeholder={@search_placeholder}
-          raw_filter_params={Map.get(assigns, :raw_filter_params, %{})}
-          controls_slot={Map.get(assigns, :controls_slot, [])}
+          raw_filter_params={@raw_filter_params}
+          controls_slot={@controls_slot}
         />
 
         <!-- Sort Controls (button group since no table headers) -->
@@ -91,21 +92,21 @@ defmodule Cinder.Renderers.Grid do
         <%= if @has_item_slot do %>
           <div
             :for={item <- @data} :if={not @error}
-            class={selection_classes(@grid_item_class, Map.get(assigns, :item_class), @item_click, Map.get(assigns, :selectable, false), Map.get(assigns, :selected_ids, MapSet.new()), item, Map.get(assigns, :id_field, :id), Map.get(@theme, :selected_item_class))}
+            class={selection_classes(@grid_item_class, @item_class, @item_click, @selectable, @selected_ids, item, @id_field, Map.get(@theme, :selected_item_class))}
             data-key={@grid_item_data_key}
-            phx-click={selection_click_action(@item_click, Map.get(assigns, :selectable, false), Map.get(assigns, :selected_ids, MapSet.new()), item, Map.get(assigns, :id_field, :id), @myself)}
+            phx-click={selection_click_action(@item_click, @selectable, @selected_ids, item, @id_field, @myself)}
           >
             <div
-              :if={Selection.enabled?(Map.get(assigns, :selectable, false))}
+              :if={Selection.enabled?(@selectable)}
               class={@theme.grid_selection_overlay_class}
               data-key="grid_selection_overlay_class"
             >
               <input
                 type="checkbox"
-                disabled={not Selection.item_toggleable?(Map.get(assigns, :selectable, false), Map.get(assigns, :selected_ids, MapSet.new()), item, Map.get(assigns, :id_field, :id))}
-                checked={Selection.item_selected?(Map.get(assigns, :selected_ids, MapSet.new()), item, Map.get(assigns, :id_field, :id))}
+                disabled={not Selection.item_toggleable?(@selectable, @selected_ids, item, @id_field)}
+                checked={Selection.item_selected?(@selected_ids, item, @id_field)}
                 phx-click="toggle_select"
-                phx-value-id={to_string(Map.get(item, Map.get(assigns, :id_field, :id)))}
+                phx-value-id={to_string(Map.get(item, @id_field))}
                 phx-target={@myself}
                 class={@theme.selection_checkbox_class}
                 data-key="selection_checkbox_class"
@@ -164,7 +165,7 @@ defmodule Cinder.Renderers.Grid do
         myself={@myself}
         show_pagination={@show_pagination}
         pagination_mode={@pagination_mode}
-        total_count={Map.get(assigns, :total_count)}
+        total_count={@total_count}
         id={@id}
       />
     </div>
